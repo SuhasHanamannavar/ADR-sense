@@ -8,6 +8,8 @@ from pathlib import Path
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Request
 from fastapi.staticfiles import StaticFiles
 
+from .attacks.tracks import list_tracks
+
 ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -17,6 +19,10 @@ def create_app(hub) -> FastAPI:
     @app.get("/api/status")
     def status():
         return hub.status_dict()
+
+    @app.get("/api/tracks")
+    def tracks():
+        return {"tracks": list_tracks(hub.settings.replay_repo)}
 
     @app.post("/attack")
     async def lan_attack(request: Request):
@@ -28,7 +34,12 @@ def create_app(hub) -> FastAPI:
         await websocket.accept()
         q = hub.broker.add()
         try:
-            await websocket.send_json({"type": "hello", "status": hub.status_dict()})
+            await websocket.send_json({
+                "type": "hello",
+                "status": hub.status_dict(),
+                "frame": hub.last_frame,
+                "events": hub.log.recent(),
+            })
             while True:
                 data = await q.get()
                 await websocket.send_json(json.loads(data))

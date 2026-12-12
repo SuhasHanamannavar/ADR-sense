@@ -26,5 +26,5 @@ The sketch speaks the JSON line protocol in `docs/serial-protocol.md`:
 
 Use Arduino IDE or PlatformIO. Install `ArduinoJson`, the GPS parser library
 for the actual module, the LCD library, and wire I2C/ UART according to the
-answers above. `gnss_guard_firmware.ino` contains the verified protocol shell
-and clearly marked hardware sections.
+answers above. `gnss_guard_firmware/gnss_guard_firmware.ino` contains the implemented protocol shell
+for MPU-6050 (I2C SDA=21, SCL=22), BMP280 (I2C), and TinyGPSPlus GNSS (UART2 RX=16, TX=17, 9600 baud).

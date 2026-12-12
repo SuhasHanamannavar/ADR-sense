@@ -65,3 +65,34 @@ def test_replay_mismatch_flags():
     for _ in range(8):
         r = d.update(mismatched, mismatched, 0.0, 0.2, s)
     assert r.flag
+
+
+def test_baro_calibrates_local_geoid_and_qnh_offset():
+    s = Settings(); s.baro_alt_delta_m = 25.0
+    d = BarometerDetector()
+    # Real elevation ~900m with local pressure offset: 60m static offset shouldn't flag
+    for _ in range(20):
+        r = d.update(frame(alt=900.0, baro={"pressure_hpa": 916.0}), frame(), 0.0, 0.1, s)
+    assert not r.flag
+    # Sudden 40m altitude spoof should still flag
+    r = d.update(frame(alt=940.0, baro={"pressure_hpa": 916.0}), frame(), 0.0, 0.1, s)
+    assert r.flag
+
+
+def test_replay_detects_stationary_tilted_imu():
+    s = Settings(); s.replay_suspicion_limit = 5
+    d = ReplayDetector()
+    # Tilted desk orientation: gravity split across X and Z (norm still ~9.81)
+    tilted = frame(speed=1.5, imu={"ax": 4.9, "ay": 0.0, "az": 8.49, "gx": 0, "gy": 0, "gz": 0})
+    r = None
+    for _ in range(6):
+        r = d.update(tilted, tilted, 0.0, 0.2, s)
+    assert r.flag
+
+
+def test_nis_does_not_reseed_on_zero_dt():
+    s = Settings()
+    d = NISDetector()
+    d.update(frame(lat=43.69640, lon=7.26880), frame(), 1.0, 0.0, s)
+    r = d.update(frame(lat=43.69700, lon=7.26880), frame(), 1.0, 0.0, s)
+    assert r.flag

@@ -1,6 +1,6 @@
-import { initTransport, onAck, send, Config } from "./transport.js";
+import { initTransport, onAck, onTransportStatus, onTelemetry, send, Config } from "./transport.js";
 
-const state = { lastSeq: {}, history: [], transport: null };
+const state = { lastSeq: {}, paramsBySeq: {}, history: [], transport: null };
 
 document.querySelectorAll(".sidebar li").forEach((li) => {
   li.addEventListener("click", () => {
@@ -21,8 +21,8 @@ function chip(mode, status) {
   box.children[idx].className = `on-${status.toLowerCase()}`;
 }
 
-function pushHistory(cmd, params, status) {
-  state.history.unshift({ seq: state.lastSeq[cmd] || "-", time: new Date().toLocaleTimeString(), cmd, params: JSON.stringify(params), status });
+function pushHistory(seq, cmd, params, status) {
+  state.history.unshift({ seq: seq || state.lastSeq[cmd] || "-", time: new Date().toLocaleTimeString(), cmd, params: JSON.stringify(params || {}), status });
   const body = document.getElementById("historyBody");
   body.innerHTML = state.history.slice(0, 20).map((h) =>
     `<tr><td>${h.seq}</td><td>${h.time}</td><td>${h.cmd}</td><td>${h.params}</td><td>${h.status}</td></tr>`
@@ -32,10 +32,28 @@ function pushHistory(cmd, params, status) {
 onAck((ack) => {
   if (!ack) return;
   chip(ack.cmd, ack.status);
-  document.getElementById("stMode").textContent = ack.status === "APPLIED" ? ack.cmd : (ack.status === "FAILED" ? "FAILED" : document.getElementById("stMode").textContent);
+  if (ack.status === "APPLIED" || ack.status === "ARMED") {
+    document.getElementById("stMode").textContent = ack.cmd === "RESET" ? "IDLE" : ack.cmd;
+  } else if (ack.status === "FAILED") {
+    document.getElementById("stMode").textContent = "FAILED";
+  }
+  document.getElementById("stDefender").textContent = "ONLINE";
   document.getElementById("stLast").textContent = `#${ack.seq} ${ack.status}`;
   document.getElementById("cvSeq").textContent = `#${ack.seq}`;
-  if (["ARMED", "APPLIED", "FAILED"].includes(ack.status)) pushHistory(ack.cmd, {}, ack.status);
+  if (["ARMED", "APPLIED", "FAILED"].includes(ack.status)) {
+    pushHistory(ack.seq, ack.cmd, state.paramsBySeq[ack.seq] || {}, ack.status);
+  }
+});
+
+onTransportStatus((info) => {
+  document.getElementById("stRelay").textContent = info.ok ? "CONNECTED" : info.status;
+});
+
+onTelemetry((msg) => {
+  if (!msg || !msg.status) return;
+  const s = msg.status;
+  document.getElementById("stDefender").textContent = s.serial === "connected" ? "SERIAL OK" : "NO SERIAL";
+  if (s.mode) document.getElementById("stMode").textContent = s.mode;
 });
 
 document.querySelectorAll("[data-send]").forEach((btn) => {
@@ -48,8 +66,9 @@ document.querySelectorAll("[data-send]").forEach((btn) => {
     chip(mode, "SENT");
     const out = await send(mode, params);
     state.lastSeq[mode] = out.seq;
+    state.paramsBySeq[out.seq] = params;
     if (out.status !== "SENT") chip(mode, out.status);
-    pushHistory(mode, params, "SENT");
+    pushHistory(out.seq, mode, params, "SENT");
   });
 });
 
@@ -83,8 +102,9 @@ async function doReset() {
   chip("RESET", "SENT");
   const out = await send("RESET", {});
   state.lastSeq.RESET = out.seq;
+  state.paramsBySeq[out.seq] = {};
   if (out.status !== "SENT") chip("RESET", out.status);
-  pushHistory("RESET", {}, "SENT");
+  pushHistory(out.seq, "RESET", {}, "SENT");
   document.getElementById("stMode").textContent = "IDLE";
 }
 
@@ -93,10 +113,31 @@ document.getElementById("jumpDist").addEventListener("input", (e) =>
 document.getElementById("dragRate").addEventListener("input", (e) =>
   document.getElementById("dragRateVal").textContent = parseFloat(e.target.value).toFixed(1));
 
+async function refreshLanInfo() {
+  if (!Config.useLanFallback) return;
+  try {
+    const res = await fetch(`${location.origin}/api/status`);
+    if (res.ok) {
+      const s = await res.json();
+      document.getElementById("stDefender").textContent = s.serial === "connected" ? "SERIAL OK" : "NO SERIAL";
+      document.getElementById("stMode").textContent = s.mode || "IDLE";
+    }
+    const tr = await fetch(`${location.origin}/api/tracks`);
+    if (tr.ok) {
+      const data = await tr.json();
+      if (Array.isArray(data.tracks) && data.tracks.length) {
+        const sel = document.getElementById("replayTrack");
+        sel.innerHTML = data.tracks.map((t) => `<option value="${t}">${t}.csv</option>`).join("");
+      }
+    }
+  } catch (_) {}
+}
+
 document.getElementById("reconnect").addEventListener("click", async () => {
   state.transport = await initTransport();
   document.getElementById("cvTransport").textContent = state.transport.mode;
   document.getElementById("cvUrl").textContent = Config.supabaseUrl;
+  await refreshLanInfo();
 });
 
 (async function init() {
@@ -104,4 +145,5 @@ document.getElementById("reconnect").addEventListener("click", async () => {
   document.getElementById("cvTransport").textContent = state.transport.mode;
   document.getElementById("cvUrl").textContent = Config.supabaseUrl;
   document.getElementById("stRelay").textContent = state.transport.mode.toUpperCase();
+  await refreshLanInfo();
 })();

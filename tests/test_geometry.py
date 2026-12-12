@@ -1,6 +1,6 @@
 import math
-from hub.geometry import (meters_to_degrees, apply_offset, haversine_m,
-                          pressure_to_altitude_m, nmea_checksum)
+from hub.geometry import (meters_to_degrees, apply_offset, enu_offset_m,
+                          haversine_m, pressure_to_altitude_m, nmea_checksum)
 
 
 def test_fifty_meter_north_offset():
@@ -29,3 +29,11 @@ def test_pressure_altitude_sea_level():
 def test_nmea_checksum_xor_vector():
     # ord('A') ^ ord(',') ^ ord('B') = 65 ^ 44 ^ 66 = 0x2F
     assert nmea_checksum("$A,B") == "2F"
+
+
+def test_enu_offset_matches_apply_offset():
+    lat0, lon0 = 12.9716, 77.5946
+    lat1, lon1 = apply_offset(lat0, lon0, 50.0, -25.0)
+    east, north = enu_offset_m(lat0, lon0, lat1, lon1)
+    assert abs(north - 50.0) < 0.01
+    assert abs(east - (-25.0)) < 0.05

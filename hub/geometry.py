@@ -20,8 +20,8 @@ def apply_offset(lat: float, lon: float, d_north_m: float, d_east_m: float) -> t
 
 def enu_offset_m(lat0: float, lon0: float, lat: float, lon: float) -> tuple[float, float]:
     """East-North-Up planar offset in metres relative to a first fix."""
-    dlat = math.radians(lat - lat0)
-    dlon = math.radians(lon - lon0)
+    dlat = lat - lat0
+    dlon = lon - lon0
     north = dlat * EARTH_M_PER_DEG_LAT
     east = dlon * EARTH_M_PER_DEG_LAT * math.cos(math.radians(lat0))
     return east, north

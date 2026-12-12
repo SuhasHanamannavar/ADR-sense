@@ -3,24 +3,37 @@
 export const Config = window.GNSS_CONFIG;
 
 let supabase = null;
+let cmdChannel = null;
 let seq = 0;
-const listeners = { ack: [] };
+const listeners = { ack: [], status: [], telemetry: [] };
 
 export async function initTransport() {
   if (Config.useLanFallback) {
     setConn("LAN fallback", true);
     return { mode: "lan" };
   }
+  if (!Config.supabaseUrl || Config.supabaseUrl.includes("YOUR-PROJECT-REF")) {
+    setConn("RELAY · UNCONFIGURED", false);
+    return { mode: "unconfigured" };
+  }
   try {
     const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/esm/index.js");
     supabase = mod.createClient(Config.supabaseUrl, Config.supabaseAnonKey);
-    const channel = supabase.channel(Config.channelAcks);
-    channel.on("broadcast", { event: "ack" }, (msg) => {
+    const ackChannel = supabase.channel(Config.channelAcks);
+    ackChannel.on("broadcast", { event: "ack" }, (msg) => {
       listeners.ack.forEach((fn) => fn(msg.payload));
     }).subscribe((status) => {
-      setConn(status === "SUBSCRIBED" ? "RELAY · CONNECTED" : `RELAY · ${status}`, status === "SUBSCRIBED");
+      const ok = status === "SUBSCRIBED";
+      setConn(ok ? "RELAY · CONNECTED" : `RELAY · ${status}`, ok);
+      listeners.status.forEach((fn) => fn({ mode: "relay", status, ok }));
     });
-    return { mode: "relay", channel };
+    const telChannel = supabase.channel(Config.channelTelemetry || "gnss-guard-telemetry");
+    telChannel.on("broadcast", { event: "telemetry" }, (msg) => {
+      listeners.telemetry.forEach((fn) => fn(msg.payload));
+    }).subscribe();
+    cmdChannel = supabase.channel(Config.channelCommands);
+    cmdChannel.subscribe();
+    return { mode: "relay", channel: ackChannel };
   } catch (err) {
     setConn("RELAY · UNAVAILABLE", false);
     return { mode: "offline", error: String(err) };
@@ -28,6 +41,8 @@ export async function initTransport() {
 }
 
 export function onAck(fn) { listeners.ack.push(fn); }
+export function onTransportStatus(fn) { listeners.status.push(fn); }
+export function onTelemetry(fn) { listeners.telemetry.push(fn); }
 
 export async function send(cmd, params = {}) {
   seq += 1;
@@ -42,11 +57,11 @@ export async function send(cmd, params = {}) {
       const ack = await res.json();
       out.status = ack.status || "FAILED"; out.ack = ack;
     } catch (e) { out.status = "FAILED"; out.ack = { detail: String(e) }; }
-    listeners.ack.forEach((fn) => fn({ seq: out.seq, cmd, status: out.status }));
+    listeners.ack.forEach((fn) => fn({ seq: out.seq, cmd, status: out.status, detail: out.ack?.detail || "" }));
     return out;
   }
-  if (!supabase) { out.status = "FAILED"; return out; }
-  await supabase.channel(Config.channelCommands).send({
+  if (!supabase || !cmdChannel) { out.status = "FAILED"; return out; }
+  await cmdChannel.send({
     type: "broadcast", event: "cmd", payload: envelope,
   });
   return out;

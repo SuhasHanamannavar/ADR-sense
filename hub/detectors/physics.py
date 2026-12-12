@@ -28,7 +28,7 @@ class PhysicsDetector(Detector):
             return CheckResult(self.name, self.label, True, value=0.0, reason="primed")
         prev_lat, prev_lon, prev_t = self.prev
         dist = haversine_m(prev_lat, prev_lon, lat, lon)
-        ddt = max(dt, 1e-3)
+        ddt = max(now - prev_t, 1e-3) if now > prev_t else max(dt, 1e-3)
         speed = dist / ddt
         accel = abs(speed - self.prev_speed) / ddt
         self.prev_speed = speed

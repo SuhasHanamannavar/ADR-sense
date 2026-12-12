@@ -58,13 +58,14 @@ class NISDetector(Detector):
             self.origin = (lat, lon)
         e, n = enu_offset_m(self.origin[0], self.origin[1], lat, lon)
 
-        if dt <= 0 or not self.available:
+        if not self.available:
             # first fix: seed filter at measurement
             self.x = [e, n, 0.0, 0.0]
             self.available = True
             self.nis = 0.0
             return CheckResult(self.name, self.label, True, False, False, 0.0, threshold,
                                "filter seeded", {"e": e, "n": n})
+        dt = max(dt, 1e-3)
 
         F = [[1, 0, dt, 0], [0, 1, 0, dt], [0, 0, 1, 0], [0, 0, 0, 1]]
         q = 0.5
@@ -75,7 +76,9 @@ class NISDetector(Detector):
             [0, q * dt**2 / 2, 0, q * dt],
         ]
         self.x = self._vec(F, self.x)
-        self.P = [[self.P[i][j] + Q[i][j] for j in range(4)] for i in range(4)]
+        FT = [[F[j][i] for j in range(4)] for i in range(4)]
+        FPFt = self._mat_mul(self._mat_mul(F, self.P), FT)
+        self.P = [[FPFt[i][j] + Q[i][j] for j in range(4)] for i in range(4)]
 
         H = [[1, 0, 0, 0], [0, 1, 0, 0]]
         R = [[9.0, 0.0], [0.0, 9.0]]

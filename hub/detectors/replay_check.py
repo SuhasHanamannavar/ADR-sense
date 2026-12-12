@@ -10,9 +10,11 @@ class ReplayDetector(Detector):
 
     def __init__(self):
         self.suspicion = 0
+        self.rest_g: float | None = None
 
     def reset(self) -> None:
         self.suspicion = 0
+        self.rest_g = None
 
     def update(self, attacked, raw, now, dt, settings):
         imu = attacked.get("imu")
@@ -20,13 +22,17 @@ class ReplayDetector(Detector):
         if not isinstance(imu, dict):
             return CheckResult(self.name, self.label, False, reason="IMU unavailable")
         try:
-            ax, ay = float(imu.get("ax", 0)), float(imu.get("ay", 0))
+            ax, ay, az = float(imu.get("ax", 0)), float(imu.get("ay", 0)), float(imu.get("az", 9.80665))
             gx, gy, gz = (float(imu.get(k, 0)) for k in ("gx", "gy", "gz"))
         except (TypeError, ValueError):
             return CheckResult(self.name, self.label, False, reason="IMU fields unreadable")
-        accel_h = math.hypot(ax, ay)
+        accel_norm = math.sqrt(ax * ax + ay * ay + az * az)
         gyro = math.sqrt(gx * gx + gy * gy + gz * gz)
-        stationary = accel_h < 0.25 and gyro < 0.08
+        if self.rest_g is None and 8.5 <= accel_norm <= 11.0 and gyro < 0.08:
+            self.rest_g = accel_norm
+        ref_g = self.rest_g if self.rest_g is not None else 9.80665
+        accel_dyn = abs(accel_norm - ref_g)
+        stationary = accel_dyn < 0.35 and gyro < 0.08
         gps_moving = speed > 0.4
         if stationary and gps_moving:
             self.suspicion += 1

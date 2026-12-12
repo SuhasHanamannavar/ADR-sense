@@ -1,20 +1,42 @@
 const state = { raw: null, attacked: null, verdict: null, status: {}, origin: null,
-  rawPts: [], atkPts: [], events: [] };
+  rawPts: [], atkPts: [], events: [], boot: null };
 
-const wsProto = location.protocol === "https:" ? "wss" : "ws";
-const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
-ws.onmessage = (e) => {
-  const msg = JSON.parse(e.data);
-  if (msg.type === "frame") { state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status; onFrame(); }
-  else if (msg.type === "event") { addEvent(msg.event); }
-  else if (msg.type === "status" || msg.type === "hello") { state.status = msg.status || state.status; renderStatus(); }
-};
-ws.onclose = () => {
-  setConn("serial", false, "WebSocket closed");
-  const b = document.getElementById("disconnected");
-  if (b) b.hidden = false;
-};
-ws.onopen = () => {};
+let ws = null;
+function connectWs() {
+  const wsProto = location.protocol === "https:" ? "wss" : "ws";
+  ws = new WebSocket(`${wsProto}://${location.host}/ws`);
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "frame") {
+      state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status;
+      onFrame();
+    } else if (msg.type === "event") {
+      addEvent(msg.event);
+    } else if (msg.type === "status" || msg.type === "hello") {
+      state.status = msg.status || state.status;
+      if (Array.isArray(msg.events)) {
+        state.events = msg.events.slice(-8).reverse();
+        renderEvents();
+      }
+      if (msg.frame) {
+        state.raw = msg.frame.raw; state.attacked = msg.frame.attacked; state.verdict = msg.frame.verdict;
+        onFrame();
+      } else {
+        renderStatus();
+        renderChecks();
+        renderSensors();
+      }
+    }
+  };
+  ws.onclose = () => {
+    setConn("serial", false, "WebSocket closed");
+    const b = document.getElementById("disconnected");
+    if (b) b.hidden = false;
+    setTimeout(connectWs, 2000);
+  };
+  ws.onopen = () => {};
+}
+connectWs();
 
 function setConn(kind, on, detail) {
   const dot = document.getElementById(kind === "serial" ? "dotSerial" : "dotRelay");
@@ -32,6 +54,12 @@ function renderStatus() {
   if (s.uptime && !state.boot) state.boot = s.uptime;
   document.getElementById("txtUptime").textContent = `up ${up}s`;
   document.getElementById("disconnected").hidden = s.serial === "connected";
+  const sub = document.getElementById("mapSub");
+  if (sub) {
+    if (s.serial !== "connected") sub.textContent = "serial disconnected";
+    else if (!state.attacked || !state.attacked.fix) sub.textContent = "awaiting GNSS fix";
+    else sub.textContent = `live fix · ${state.attacked.sats ?? 0} sats`;
+  }
 }
 
 function toENU(lat, lon) {
@@ -133,36 +161,54 @@ function renderChecks() {
     const c = checks[k] || { available: false, value: "—", threshold: "—", reason: "waiting", detail: {} };
     const chip = !c.available ? ["na", "N/A"] : c.flag ? ["bad", "ALERT"] : c.warn ? ["warn", "WARN"] : ["ok", "OK"];
     const thr = c.threshold != null ? `thr ${Number(c.threshold).toFixed(2)}` : "no threshold";
-    const pct = (c.threshold && typeof c.value === "number" && c.threshold > 0)
+    const valTxt = !c.available ? "unavailable" : (typeof c.value === "number" ? c.value : "unavailable");
+    const pct = (c.available && c.threshold && typeof c.value === "number" && c.threshold > 0)
       ? Math.min(100, Math.max(0, c.value / c.threshold * 100)) : 0;
     const barCls = c.flag ? "bad" : c.warn ? "warn" : "";
     return `<div class="card"><h3>${labels[k]}<span class="chip ${chip[0]}">${chip[1]}</span></h3>
-      <div class="val">${c.value ?? "—"}</div>
+      <div class="val">${valTxt}</div>
       <div class="bar ${barCls}"><i style="width:${pct}%"></i></div>
       <div class="thr">${thr}</div><div class="why">${c.reason}</div></div>`;
   }).join("");
 }
 
 function renderSensors() {
+  const disconnected = state.status && state.status.serial !== "connected";
   const a = state.attacked || {};
-  const r = state.raw || {};
-  const num = (v, d = 2) => (typeof v === "number" ? v.toFixed(d) : "—");
-  const imu = a.imu || {};
-  const imuN = typeof imu.az === "number" ? Math.sqrt((imu.ax || 0) ** 2 + (imu.ay || 0) ** 2 + (imu.az || 0) ** 2).toFixed(2) : "—";
+  const na = disconnected ? "disconnected" : "unavailable";
+  const num = (v, d = 2) => (typeof v === "number" ? v.toFixed(d) : na);
+  const imu = a.imu;
+  const imuN = (imu && typeof imu.az === "number")
+    ? Math.sqrt((imu.ax || 0) ** 2 + (imu.ay || 0) ** 2 + (imu.az || 0) ** 2).toFixed(2)
+    : na;
   const items = [
-    ["Latitude", num(a.lat, 6)], ["Longitude", num(a.lon, 6)], ["GPS alt (m)", num(a.alt)],
-    ["Speed (m/s)", num(a.speed)], ["Satellites", a.sats ?? "—"], ["HDOP", num(a.hdop)],
-    ["Pressure (hPa)", a.baro ? num(a.baro.pressure_hpa, 1) : "—"], ["IMU norm (m/s²)", imuN],
+    ["Latitude", a.fix ? num(a.lat, 6) : na],
+    ["Longitude", a.fix ? num(a.lon, 6) : na],
+    ["GPS alt (m)", a.fix ? num(a.alt) : na],
+    ["Speed (m/s)", a.fix ? num(a.speed) : na],
+    ["Satellites", typeof a.sats === "number" ? a.sats : na],
+    ["HDOP", num(a.hdop)],
+    ["Pressure (hPa)", a.baro && typeof a.baro.pressure_hpa === "number" ? num(a.baro.pressure_hpa, 1) : na],
+    ["IMU norm (m/s²)", imuN],
   ];
   document.getElementById("sensorGrid").innerHTML = items.map(([l, v]) =>
     `<div><label>${l}</label><b>${v}</b></div>`).join("");
 }
 
+function renderEvents() {
+  const ul = document.getElementById("eventList");
+  if (!state.events.length) {
+    ul.innerHTML = `<li class="muted">no events yet</li>`;
+    return;
+  }
+  ul.innerHTML = state.events.map((e) =>
+    `<li><span class="t">${new Date(e.ts).toLocaleTimeString()}</span>${e.kind}: ${e.state || e.mode || e.detail || ""}</li>`).join("");
+}
+
 function addEvent(ev) {
   state.events.unshift(ev);
   if (state.events.length > 8) state.events.pop();
-  document.getElementById("eventList").innerHTML = state.events.map((e) =>
-    `<li><span class="t">${new Date(e.ts).toLocaleTimeString()}</span>${e.kind}: ${e.state || e.mode || e.detail || ""}</li>`).join("");
+  renderEvents();
 }
 
 setInterval(() => {
