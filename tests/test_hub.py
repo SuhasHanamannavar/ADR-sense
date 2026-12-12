@@ -1,5 +1,10 @@
+import asyncio
+import json
+import threading
+
 from hub.hub import Hub
 from hub.protocol import validate_sensor_frame
+from hub.ws_broker import WSBroker
 
 
 def test_hub_end_to_end_jump_and_reset():
@@ -67,3 +72,17 @@ def test_hub_drag_trips_cusum():
             break
     assert hub.last_frame["verdict"]["checks"]["cusum"]["flag"]
     assert hub.last_frame["verdict"]["state"] == "REJECTED"
+
+
+def test_ws_broker_cross_thread_delivery():
+    async def run():
+        broker = WSBroker()
+        q = broker.add()
+        t = threading.Thread(target=lambda: broker.broadcast({"type": "frame", "ok": True}))
+        t.start()
+        t.join()
+        msg = json.loads(await asyncio.wait_for(q.get(), timeout=1.0))
+        broker.remove(q)
+        assert msg == {"type": "frame", "ok": True}
+
+    asyncio.run(run())

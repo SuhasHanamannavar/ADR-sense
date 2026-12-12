@@ -1,32 +1,42 @@
 """Tiny thread-safe fan-out for dashboard WebSocket clients."""
 from __future__ import annotations
 
+import asyncio
 import json
-import queue
 import threading
+
+
+def _enqueue(q: asyncio.Queue, data: str) -> None:
+    if q.full():
+        try:
+            q.get_nowait()
+        except asyncio.QueueEmpty:
+            pass
+    q.put_nowait(data)
 
 
 class WSBroker:
     def __init__(self):
-        self._clients: set[queue.Queue] = set()
+        self._clients: dict[asyncio.Queue, asyncio.AbstractEventLoop] = {}
         self._lock = threading.Lock()
 
-    def add(self) -> queue.Queue:
-        q: queue.Queue = queue.Queue(maxsize=64)
+    def add(self) -> asyncio.Queue:
+        loop = asyncio.get_running_loop()
+        q: asyncio.Queue = asyncio.Queue(maxsize=64)
         with self._lock:
-            self._clients.add(q)
+            self._clients[q] = loop
         return q
 
-    def remove(self, q: queue.Queue) -> None:
+    def remove(self, q: asyncio.Queue) -> None:
         with self._lock:
-            self._clients.discard(q)
+            self._clients.pop(q, None)
 
     def broadcast(self, message: dict) -> None:
         data = json.dumps(message)
         with self._lock:
-            clients = list(self._clients)
-        for q in clients:
+            clients = list(self._clients.items())
+        for q, loop in clients:
             try:
-                q.put_nowait(data)
-            except queue.Full:
+                loop.call_soon_threadsafe(_enqueue, q, data)
+            except RuntimeError:
                 pass
