@@ -51,7 +51,7 @@ def test_hub_no_fix_allows_attacks_while_raw_stays_untouched():
     assert v["state"] == "PROCEED"
     assert not v["checks"]["nis"]["available"]
     assert not v["checks"]["barometer"]["available"]
-    assert not v["checks"]["replay"]["available"]
+    assert v["checks"]["replay"]["available"]
 
     assert hub.handle_lan_command({"cmd": "JUMP", "params": {"distance_m": 50.0}, "seq": 1})["status"] == "ARMED"
     hub.on_frame(raw, 100.2)
