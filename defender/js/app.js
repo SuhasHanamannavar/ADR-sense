@@ -1,5 +1,6 @@
 const state = { raw: null, attacked: null, verdict: null, status: {}, origin: null,
-  rawPts: [], atkPts: [], events: [], boot: null };
+  rawPts: [], atkPts: [], imuPts: [], events: [], boot: null, lastMode: "IDLE",
+  imuDr: { x: 0, y: 0, vx: 0, vy: 0, yaw: 0, g0: null, lastTs: null } };
 
 let ws = null;
 function connectWs() {
@@ -70,10 +71,60 @@ function toENU(lat, lon) {
   return [e, n];
 }
 
+function updateImuDR(r) {
+  if (!r || !r.imu || typeof r.imu.ax !== "number") return;
+  const ts = typeof r.ts === "number" ? r.ts : Date.now() / 1000;
+  const dr = state.imuDr;
+  const { ax, ay, az, gx = 0, gy = 0, gz = 0 } = r.imu;
+  const gyroNorm = Math.hypot(gx, gy, gz);
+  if (!dr.g0) {
+    if (gyroNorm < 0.08) dr.g0 = [ax, ay, az];
+    dr.lastTs = ts;
+    state.imuPts.push([0, 0]);
+    return;
+  }
+  const dt = dr.lastTs != null ? Math.min(0.5, Math.max(0, ts - dr.lastTs)) : 0;
+  dr.lastTs = ts;
+  if (dt <= 0) return;
+
+  // Dynamic acceleration relative to calibrated resting gravity vector
+  const dax = ax - dr.g0[0];
+  const day = ay - dr.g0[1];
+  const daz = az - dr.g0[2];
+  const dynNorm = Math.hypot(dax, day, daz);
+
+  // Slowly adapt resting gravity only when stationary
+  if (gyroNorm < 0.06 && dynNorm < 0.25) {
+    const alpha = 0.05;
+    dr.g0[0] += alpha * dax;
+    dr.g0[1] += alpha * day;
+    dr.g0[2] += alpha * daz;
+    dr.vx *= 0.6;
+    dr.vy *= 0.6;
+  } else {
+    if (Math.abs(gz) > 0.025) dr.yaw += gz * dt;
+    const fx = Math.abs(dax) > 0.25 ? dax : 0;
+    const fy = Math.abs(day) > 0.25 ? day : 0;
+    dr.vx = dr.vx * 0.85 + fx * dt * 1.4;
+    dr.vy = dr.vy * 0.85 + fy * dt * 1.4;
+    dr.x = Math.max(-50, Math.min(50, dr.x + dr.vx * dt));
+    dr.y = Math.max(-50, Math.min(50, dr.y + dr.vy * dt));
+  }
+  state.imuPts.push([dr.x, dr.y]);
+  if (state.imuPts.length > 300) state.imuPts.shift();
+}
+
 function onFrame() {
   renderStatus();
+  const mode = (state.status && state.status.mode) || "IDLE";
+  if (mode === "IDLE" && state.lastMode !== "IDLE") {
+    state.atkPts = [];
+    if (!state.rawPts.length) state.origin = null;
+  }
+  state.lastMode = mode;
+
   const a = state.attacked || {};
-  if (a.fix && a.lat != null) {
+  if (a.fix && a.lat != null && mode !== "IDLE") {
     state.atkPts.push(toENU(a.lat, a.lon));
     if (state.atkPts.length > 600) state.atkPts.shift();
   }
@@ -81,6 +132,8 @@ function onFrame() {
   if (r.fix && r.lat != null) {
     state.rawPts.push(toENU(r.lat, r.lon));
     if (state.rawPts.length > 600) state.rawPts.shift();
+  } else {
+    updateImuDR(r);
   }
   if (state.raw && state.raw.fix && state.raw.lat != null && !state.originRaw) state.originRaw = [state.raw.lat, state.raw.lon];
   if (window.globe) globe.update(a, state.raw, state.verdict && state.verdict.state !== "PROCEED");
@@ -102,15 +155,16 @@ function drawMap() {
   ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
   for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  const pts = [...state.rawPts, ...state.atkPts];
+  const greenPts = state.rawPts.length ? state.rawPts : state.imuPts;
+  const pts = [...greenPts, ...state.atkPts];
   if (!pts.length) {
     ctx.fillStyle = "#9BA3AD"; ctx.font = "13px sans-serif";
-    ctx.fillText("awaiting GNSS fix — map draws offline from real coordinates", 24, H / 2);
+    ctx.fillText("awaiting GNSS / IMU telemetry", 24, H / 2);
     return;
   }
   let minE = Infinity, maxE = -Infinity, minN = Infinity, maxN = -Infinity;
   pts.forEach(([e, n]) => { minE = Math.min(minE, e); maxE = Math.max(maxE, e); minN = Math.min(minN, n); maxN = Math.max(maxN, n); });
-  const span = Math.max(maxE - minE, maxN - minN, 20);
+  const span = Math.max(maxE - minE, maxN - minN, 10);
   const scale = Math.min((W - 80) / span, (H - 80) / span);
   const cx = W / 2, cy = H / 2;
   const px = ([e, n]) => [cx + (e - (minE + maxE) / 2) * scale, cy - (n - (minN + maxN) / 2) * scale];
@@ -121,7 +175,18 @@ function drawMap() {
     arr.forEach((p, i) => { const [x, y] = px(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
   }
-  track(state.rawPts, "#30D158", 1.6);
+  track(greenPts, "#30D158", 1.8);
+  const lastG = greenPts[greenPts.length - 1];
+  if (lastG) {
+    const [gx, gy] = px(lastG);
+    ctx.fillStyle = "rgba(48,209,88,.18)"; ctx.beginPath(); ctx.arc(gx, gy, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#30D158"; ctx.beginPath(); ctx.arc(gx, gy, 4, 0, Math.PI * 2); ctx.fill();
+    if (!state.rawPts.length) {
+      const ang = -state.imuDr.yaw;
+      ctx.strokeStyle = "#30D158"; ctx.lineWidth = 1.6;
+      ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + Math.cos(ang) * 14, gy + Math.sin(ang) * 14); ctx.stroke();
+    }
+  }
   track(state.atkPts, "#DC3B3B", 1.8);
   const lastA = state.atkPts[state.atkPts.length - 1];
   if (lastA) {
@@ -131,6 +196,8 @@ function drawMap() {
     ctx.fillStyle = "rgba(220,59,59,.12)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = "#DC3B3B"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
   }
+  ctx.fillStyle = "#9BA3AD"; ctx.font = "11px monospace";
+  ctx.fillText(state.rawPts.length ? "LIVE GNSS + ATTACK" : "LIVE MPU-6050 DR (NO GPS ANTENNA)", 14, 20);
   // scale bar
   const barM = Math.pow(10, Math.floor(Math.log10(span / 3)));
   const barPx = barM * scale;
@@ -139,8 +206,9 @@ function drawMap() {
   ctx.fillText(`${barM.toFixed(0)} m`, 28, H - 28);
   document.getElementById("scaleRead").textContent = `1 px ≈ ${(1 / Math.max(scale, 1e-6)).toFixed(2)} m`;
   const a = state.attacked || {};
-  document.getElementById("coordRead").textContent = a.lat != null
-    ? `lat ${a.lat.toFixed(6)} · lon ${a.lon.toFixed(6)}` : "lat — · lon —";
+  document.getElementById("coordRead").textContent = (a.fix && a.lat != null)
+    ? `lat ${a.lat.toFixed(6)} · lon ${a.lon.toFixed(6)}`
+    : `IMU DR ΔE ${state.imuDr.x.toFixed(2)} m · ΔN ${state.imuDr.y.toFixed(2)} m`;
 }
 
 function renderVerdict() {
