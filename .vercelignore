@@ -1,0 +1,12 @@
+hub/
+tests/
+firmware/
+docs/
+recordings/
+data/
+*.py
+__pycache__/
+.env
+.env.example
+requirements.txt
+docs/
