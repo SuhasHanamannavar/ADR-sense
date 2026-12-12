@@ -39,6 +39,16 @@ function connectWs() {
   ws.onopen = () => {};
 }
 
+async function loadSupabase() {
+  for (const url of [
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+    "https://esm.sh/@supabase/supabase-js@2?bundle",
+  ]) {
+    try { return await import(url); } catch (_) {}
+  }
+  throw new Error("Supabase SDK unreachable");
+}
+
 async function connectRelay() {
   const cfg = window.GNSS_CONFIG || {};
   if (!cfg.supabaseUrl || cfg.supabaseUrl.includes("YOUR-PROJECT-REF")) {
@@ -47,7 +57,7 @@ async function connectRelay() {
     return;
   }
   try {
-    const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/esm/index.js");
+    const mod = await loadSupabase();
     const sb = mod.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
     const ch = sb.channel(cfg.channelTelemetry || "gnss-guard-telemetry");
     ch.on("broadcast", { event: "telemetry" }, (pkt) => {

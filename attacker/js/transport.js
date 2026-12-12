@@ -7,6 +7,16 @@ let cmdChannel = null;
 let seq = 0;
 const listeners = { ack: [], status: [], telemetry: [] };
 
+async function loadSupabase() {
+  for (const url of [
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+    "https://esm.sh/@supabase/supabase-js@2?bundle",
+  ]) {
+    try { return await import(url); } catch (_) {}
+  }
+  throw new Error("Supabase SDK unreachable");
+}
+
 export async function initTransport() {
   if (Config.useLanFallback) {
     setConn("LAN fallback", true);
@@ -17,7 +27,7 @@ export async function initTransport() {
     return { mode: "unconfigured" };
   }
   try {
-    const mod = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/esm/index.js");
+    const mod = await loadSupabase();
     supabase = mod.createClient(Config.supabaseUrl, Config.supabaseAnonKey);
     const ackChannel = supabase.channel(Config.channelAcks);
     ackChannel.on("broadcast", { event: "ack" }, (msg) => {
