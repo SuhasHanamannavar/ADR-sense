@@ -1,4 +1,4 @@
-# GNSS GUARD — GNSS GUARD
+# GNSS GUARD — GNSS Spoofing Detection & Resilient Navigation
 
 End-to-end GNSS spoofing detection and resilient-navigation demonstration.
 
