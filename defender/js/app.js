@@ -9,7 +9,11 @@ ws.onmessage = (e) => {
   else if (msg.type === "event") { addEvent(msg.event); }
   else if (msg.type === "status" || msg.type === "hello") { state.status = msg.status || state.status; renderStatus(); }
 };
-ws.onclose = () => setConn("serial", false, "WS closed");
+ws.onclose = () => {
+  setConn("serial", false, "WebSocket closed");
+  const b = document.getElementById("disconnected");
+  if (b) b.hidden = false;
+};
 ws.onopen = () => {};
 
 function setConn(kind, on, detail) {
@@ -129,8 +133,13 @@ function renderChecks() {
     const c = checks[k] || { available: false, value: "—", threshold: "—", reason: "waiting", detail: {} };
     const chip = !c.available ? ["na", "N/A"] : c.flag ? ["bad", "ALERT"] : c.warn ? ["warn", "WARN"] : ["ok", "OK"];
     const thr = c.threshold != null ? `thr ${Number(c.threshold).toFixed(2)}` : "no threshold";
+    const pct = (c.threshold && typeof c.value === "number" && c.threshold > 0)
+      ? Math.min(100, Math.max(0, c.value / c.threshold * 100)) : 0;
+    const barCls = c.flag ? "bad" : c.warn ? "warn" : "";
     return `<div class="card"><h3>${labels[k]}<span class="chip ${chip[0]}">${chip[1]}</span></h3>
-      <div class="val">${c.value ?? "—"}</div><div class="thr">${thr}</div><div class="why">${c.reason}</div></div>`;
+      <div class="val">${c.value ?? "—"}</div>
+      <div class="bar ${barCls}"><i style="width:${pct}%"></i></div>
+      <div class="thr">${thr}</div><div class="why">${c.reason}</div></div>`;
   }).join("");
 }
 

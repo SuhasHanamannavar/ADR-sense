@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNSS GUARD · Attacker Console</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="window">
+  <header class="titlebar">
+    <div class="traffic"><span class="t red"></span><span class="t yellow"></span><span class="t green"></span></div>
+    <div class="title">GNSS GUARD — Attacker Console</div>
+    <div class="conn" id="connBadge">RELAY · OFFLINE</div>
+  </header>
+  <div class="body">
+    <nav class="sidebar">
+      <div class="brand">GNSS<span>GUARD</span></div>
+      <ul>
+        <li class="active" data-view="sim">Attack Simulator</li>
+        <li data-view="history">Attack History</li>
+        <li data-view="connection">Connection</li>
+        <li data-view="settings">Settings</li>
+      </ul>
+      <div class="side-foot">Laptop 1 · operator station</div>
+    </nav>
+    <main class="main">
+      <section data-view="sim" class="view active">
+        <div class="row status-strip">
+          <div class="chip"><label>Defender</label><b id="stDefender">—</b></div>
+          <div class="chip"><label>Relay</label><b id="stRelay">—</b></div>
+          <div class="chip"><label>Current mode</label><b id="stMode">IDLE</b></div>
+          <div class="chip"><label>Last command</label><b id="stLast">—</b></div>
+        </div>
+        <div class="controls">
+          <article class="control" data-mode="JUMP">
+            <h2>JUMP <em>instant 50 m offset</em></h2>
+            <div class="field"><label>Offset (m)</label><input type="range" id="jumpDist" min="10" max="150" value="50"><span class="val" id="jumpDistVal">50</span></div>
+            <button class="btn primary" data-send="JUMP">Fire JUMP</button>
+            <div class="lifecycle" id="life-JUMP"><span>SENT</span><span>RECEIVED</span><span>ARMED</span><span>APPLIED</span><span>FAILED</span></div>
+          </article>
+          <article class="control" data-mode="DRAG">
+            <h2>DRAG <em>slow drift · trips CUSUM</em></h2>
+            <div class="field"><label>Rate (m/s)</label><input type="range" id="dragRate" min="0.1" max="2.0" step="0.1" value="0.5"><span class="val" id="dragRateVal">0.5</span></div>
+            <button class="btn primary" data-send="DRAG">Arm DRAG</button>
+            <div class="lifecycle" id="life-DRAG"><span>SENT</span><span>RECEIVED</span><span>ARMED</span><span>APPLIED</span><span>FAILED</span></div>
+          </article>
+          <article class="control" data-mode="REPLAY">
+            <h2>REPLAY <em>recorded track replaces GPS fields</em></h2>
+            <div class="field"><label>Track</label><select id="replayTrack"><option value="sample_track">sample_track.csv</option></select></div>
+            <button class="btn primary" data-send="REPLAY">Play REPLAY</button>
+            <div class="lifecycle" id="life-REPLAY"><span>SENT</span><span>RECEIVED</span><span>ARMED</span><span>APPLIED</span><span>FAILED</span></div>
+          </article>
+          <article class="control" data-mode="JAM">
+            <h2>JAM <em>freeze position, fix=0, sats=0</em></h2>
+            <p class="hint">Detector coasts on dead reckoning.</p>
+            <button class="btn danger" data-send="JAM">Start JAM</button>
+            <div class="lifecycle" id="life-JAM"><span>SENT</span><span>RECEIVED</span><span>ARMED</span><span>APPLIED</span><span>FAILED</span></div>
+          </article>
+          <article class="control wide" data-mode="RESET">
+            <h2>RESET <em>hold to confirm · no modal</em></h2>
+            <button class="btn ghost" id="resetHold"><span class="ring"></span><span class="label">Press &amp; HOLD to reset</span></button>
+            <div class="lifecycle" id="life-RESET"><span>SENT</span><span>RECEIVED</span><span>ARMED</span><span>APPLIED</span><span>FAILED</span></div>
+          </article>
+        </div>
+      </section>
+      <section data-view="history" class="view">
+        <h1>Attack History</h1>
+        <table><thead><tr><th>Seq</th><th>Time</th><th>Command</th><th>Params</th><th>Status</th></tr></thead>
+        <tbody id="historyBody"><tr><td colspan="5" class="muted">No commands yet.</td></tr></tbody></table>
+      </section>
+      <section data-view="connection" class="view">
+        <h1>Connection</h1>
+        <div class="chip big"><label>Transport</label><b id="cvTransport">detecting…</b></div>
+        <div class="chip big"><label>Supabase URL</label><b id="cvUrl">—</b></div>
+        <div class="chip big"><label>Defender ack last seq</label><b id="cvSeq">—</b></div>
+        <p class="hint">Relay: console publishes to Supabase Realtime; hub subscribes outbound. If venue internet fails, open <code>http://&lt;laptop2-ip&gt;:8000/attacker</code> — the console then uses the local LAN API automatically.</p>
+      </section>
+      <section data-view="settings" class="view">
+        <h1>Settings</h1>
+        <p class="hint">Relay keys are configured in <code>attacker/js/config.js</code> or Vercel environment variables. Keep the anon key public; never use a service-role key in the browser.</p>
+        <button class="btn ghost" id="reconnect">Reconnect transport</button>
+      </section>
+    </main>
+  </div>
+</div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

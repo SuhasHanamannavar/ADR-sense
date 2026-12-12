@@ -50,3 +50,8 @@ html,body{height:100%;margin:0;background:var(--sea-0);color:var(--foam);
 #eventList li{padding:5px 8px;border-left:2px solid var(--teal);margin-bottom:5px;background:var(--sea-2);border-radius:0 8px 8px 0}
 #eventList li .t{color:var(--mist);font-size:10px;margin-right:8px}
 .muted{color:var(--mist)}
+
+.card .bar{height:4px;background:rgba(157,184,198,.14);border-radius:2px;margin:6px 0 4px;overflow:hidden}
+.card .bar i{display:block;height:100%;background:#63B8C9;transition:width .25s ease}
+.card .bar i.warn{background:#D99A2B}
+.card .bar i.bad{background:#DC3B3B}
