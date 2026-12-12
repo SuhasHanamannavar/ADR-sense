@@ -86,3 +86,23 @@ def test_ws_broker_cross_thread_delivery():
         assert msg == {"type": "frame", "ok": True}
 
     asyncio.run(run())
+
+
+def test_hub_replay_works_even_without_gps_antenna_fix():
+    hub = Hub()
+    hub.reader.write_line = lambda obj: True
+    raw = {
+        "ts": 1.0, "fix": 0, "lat": None, "lon": None, "alt": None, "speed": None, "sats": 0,
+        "imu": {"ax": -8.66, "ay": -0.2, "az": 5.8, "gx": 0.0, "gy": -0.04, "gz": 0.0},
+        "baro": {"pressure_hpa": 918.3, "temp_c": 26.5},
+    }
+    hub.on_frame(raw, 100.0)
+    assert hub.last_frame["verdict"]["state"] == "TRUSTED"
+
+    hub.handle_lan_command({"cmd": "REPLAY", "params": {"track": "sample_track"}, "seq": 1})
+    for i in range(10):
+        hub.on_frame(raw, 100.2 + i * 0.2)
+    v = hub.last_frame["verdict"]
+    assert v["state"] == "REJECTED"
+    assert v["checks"]["replay"]["flag"]
+    assert v["checks"]["barometer"]["flag"]

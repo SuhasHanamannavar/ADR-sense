@@ -24,9 +24,9 @@ class BarometerDetector(Detector):
             baro_alt = pressure_to_altitude_m(float(baro["pressure_hpa"]))
         except (TypeError, ValueError):
             return CheckResult(self.name, self.label, False, reason="pressure unreadable")
-        if len(self.baseline) < 20 and attacked.get("fix", 0):
+        if len(self.baseline) < 20 and raw.get("fix", 0):
             self.baseline.append(float(gps_alt) - baro_alt)
-        offset = sorted(self.baseline)[len(self.baseline) // 2] if self.baseline else (float(gps_alt) - baro_alt)
+        offset = sorted(self.baseline)[len(self.baseline) // 2] if self.baseline else 0.0
         raw_gap = float(gps_alt) - baro_alt
         delta = raw_gap - offset
         thr = settings.baro_alt_delta_m

@@ -119,6 +119,7 @@ class AttackEngine:
 
         elif s.mode == "REPLAY" and s.replay is not None:
             sample = s.replay.sample(now)
+            attacked["fix"] = 1
             attacked["lat"] = sample["lat"]
             attacked["lon"] = sample["lon"]
             if "alt" in sample:
