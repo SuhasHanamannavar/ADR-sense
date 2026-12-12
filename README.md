@@ -1,4 +1,4 @@
-# ADR-sense — GNSS GUARD
+# GNSS GUARD — GNSS GUARD
 
 End-to-end GNSS spoofing detection and resilient-navigation demonstration.
 

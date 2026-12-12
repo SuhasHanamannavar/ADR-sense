@@ -1,4 +1,4 @@
-# Architecture — ADR-sense / GNSS GUARD
+# Architecture — GNSS GUARD / GNSS GUARD
 
 Mandatory architecture from the master implementation prompt; changes require the owner's approval before implementation.
 
