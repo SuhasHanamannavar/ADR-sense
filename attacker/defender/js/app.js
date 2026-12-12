@@ -1,33 +1,35 @@
 const state = { raw: null, attacked: null, verdict: null, status: {}, origin: null,
   rawPts: [], atkPts: [], events: [], boot: null };
 
+function handleMessage(msg) {
+  if (!msg) return;
+  if (msg.type === "frame") {
+    state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status;
+    onFrame();
+  } else if (msg.type === "event") {
+    addEvent(msg.event);
+  } else if (msg.type === "status" || msg.type === "hello") {
+    state.status = msg.status || state.status;
+    if (Array.isArray(msg.events)) {
+      state.events = msg.events.slice(-8).reverse();
+      renderEvents();
+    }
+    if (msg.frame) {
+      state.raw = msg.frame.raw; state.attacked = msg.frame.attacked; state.verdict = msg.frame.verdict;
+      onFrame();
+    } else {
+      renderStatus();
+      renderChecks();
+      renderSensors();
+    }
+  }
+}
+
 let ws = null;
 function connectWs() {
   const wsProto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${wsProto}://${location.host}/ws`);
-  ws.onmessage = (e) => {
-    const msg = JSON.parse(e.data);
-    if (msg.type === "frame") {
-      state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status;
-      onFrame();
-    } else if (msg.type === "event") {
-      addEvent(msg.event);
-    } else if (msg.type === "status" || msg.type === "hello") {
-      state.status = msg.status || state.status;
-      if (Array.isArray(msg.events)) {
-        state.events = msg.events.slice(-8).reverse();
-        renderEvents();
-      }
-      if (msg.frame) {
-        state.raw = msg.frame.raw; state.attacked = msg.frame.attacked; state.verdict = msg.frame.verdict;
-        onFrame();
-      } else {
-        renderStatus();
-        renderChecks();
-        renderSensors();
-      }
-    }
-  };
+  ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
   ws.onclose = () => {
     setConn("serial", false, "WebSocket closed");
     const b = document.getElementById("disconnected");
@@ -36,7 +38,45 @@ function connectWs() {
   };
   ws.onopen = () => {};
 }
-connectWs();
+
+async function loadSupabase() {
+  for (const url of [
+    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
+    "https://esm.sh/@supabase/supabase-js@2?bundle",
+  ]) {
+    try { return await import(url); } catch (_) {}
+  }
+  throw new Error("Supabase SDK unreachable");
+}
+
+async function connectRelay() {
+  const cfg = window.GNSS_CONFIG || {};
+  if (!cfg.supabaseUrl || cfg.supabaseUrl.includes("YOUR-PROJECT-REF")) {
+    setConn("relay", false, "unconfigured");
+    setConn("serial", false, "awaiting hub");
+    return;
+  }
+  try {
+    const mod = await loadSupabase();
+    const sb = mod.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
+    const ch = sb.channel(cfg.channelTelemetry || "gnss-guard-telemetry");
+    ch.on("broadcast", { event: "telemetry" }, (pkt) => {
+      handleMessage(pkt.payload);
+    }).subscribe((status) => {
+      const ok = status === "SUBSCRIBED";
+      setConn("relay", ok, ok ? "subscribed" : status);
+    });
+  } catch (err) {
+    setConn("relay", false, "unavailable");
+  }
+}
+
+const cfg = window.GNSS_CONFIG;
+if (cfg && !cfg.useLanFallback) {
+  connectRelay();
+} else {
+  connectWs();
+}
 
 function setConn(kind, on, detail) {
   const dot = document.getElementById(kind === "serial" ? "dotSerial" : "dotRelay");
@@ -181,9 +221,11 @@ function renderSensors() {
   const na = disconnected ? "disconnected" : "unavailable";
   const num = (v, d = 2) => (typeof v === "number" ? v.toFixed(d) : na);
   const imu = a.imu;
-  const imuN = (imu && typeof imu.az === "number")
-    ? Math.sqrt((imu.ax || 0) ** 2 + (imu.ay || 0) ** 2 + (imu.az || 0) ** 2).toFixed(2)
+  const haveImu = imu && typeof imu.ax === "number" && typeof imu.ay === "number" && typeof imu.az === "number";
+  const imuN = haveImu
+    ? Math.sqrt(imu.ax ** 2 + imu.ay ** 2 + imu.az ** 2).toFixed(2)
     : na;
+  const baro = a.baro;
   const items = [
     ["Latitude", a.fix ? num(a.lat, 6) : na],
     ["Longitude", a.fix ? num(a.lon, 6) : na],
@@ -191,8 +233,16 @@ function renderSensors() {
     ["Speed (m/s)", a.fix ? num(a.speed) : na],
     ["Satellites", typeof a.sats === "number" ? a.sats : na],
     ["HDOP", num(a.hdop)],
-    ["Pressure (hPa)", a.baro && typeof a.baro.pressure_hpa === "number" ? num(a.baro.pressure_hpa, 1) : na],
+    ["Pressure (hPa)", baro && typeof baro.pressure_hpa === "number" ? num(baro.pressure_hpa, 1) : na],
+    ["Temp (°C)", baro && typeof baro.temp_c === "number" ? num(baro.temp_c, 1) : na],
     ["IMU norm (m/s²)", imuN],
+    ["Accel X (m/s²)", haveImu ? num(imu.ax, 2) : na],
+    ["Accel Y (m/s²)", haveImu ? num(imu.ay, 2) : na],
+    ["Accel Z (m/s²)", haveImu ? num(imu.az, 2) : na],
+    ["Gyro X (rad/s)", imu && typeof imu.gx === "number" ? num(imu.gx, 3) : na],
+    ["Gyro Y (rad/s)", imu && typeof imu.gy === "number" ? num(imu.gy, 3) : na],
+    ["Gyro Z (rad/s)", imu && typeof imu.gz === "number" ? num(imu.gz, 3) : na],
+    ["ESP32 ts (s)", typeof a.ts === "number" ? num(a.ts, 1) : na],
   ];
   document.getElementById("sensorGrid").innerHTML = items.map(([l, v]) =>
     `<div><label>${l}</label><b>${v}</b></div>`).join("");

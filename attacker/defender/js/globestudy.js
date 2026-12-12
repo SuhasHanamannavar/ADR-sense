@@ -17,7 +17,7 @@ header{display:none!important}
 
 async function mountGlobeStudy(iframe) {
   try {
-    const res = await fetch("threeui/sources/text-on-a-path-ii.html");
+    const res = await fetch("/defender/threeui/sources/text-on-a-path-ii.html");
     let src = await res.text();
     src = src.replace(/<title>[\s\S]*?<\/title>/i, "<title>Globe — ThreeUI</title>");
     src = src.replace("</head>", `<style>${GLOBE_FOCUS_CSS}</style>\n</head>`);

@@ -181,9 +181,11 @@ function renderSensors() {
   const na = disconnected ? "disconnected" : "unavailable";
   const num = (v, d = 2) => (typeof v === "number" ? v.toFixed(d) : na);
   const imu = a.imu;
-  const imuN = (imu && typeof imu.az === "number")
-    ? Math.sqrt((imu.ax || 0) ** 2 + (imu.ay || 0) ** 2 + (imu.az || 0) ** 2).toFixed(2)
+  const haveImu = imu && typeof imu.ax === "number" && typeof imu.ay === "number" && typeof imu.az === "number";
+  const imuN = haveImu
+    ? Math.sqrt(imu.ax ** 2 + imu.ay ** 2 + imu.az ** 2).toFixed(2)
     : na;
+  const baro = a.baro;
   const items = [
     ["Latitude", a.fix ? num(a.lat, 6) : na],
     ["Longitude", a.fix ? num(a.lon, 6) : na],
@@ -191,8 +193,16 @@ function renderSensors() {
     ["Speed (m/s)", a.fix ? num(a.speed) : na],
     ["Satellites", typeof a.sats === "number" ? a.sats : na],
     ["HDOP", num(a.hdop)],
-    ["Pressure (hPa)", a.baro && typeof a.baro.pressure_hpa === "number" ? num(a.baro.pressure_hpa, 1) : na],
+    ["Pressure (hPa)", baro && typeof baro.pressure_hpa === "number" ? num(baro.pressure_hpa, 1) : na],
+    ["Temp (°C)", baro && typeof baro.temp_c === "number" ? num(baro.temp_c, 1) : na],
     ["IMU norm (m/s²)", imuN],
+    ["Accel X (m/s²)", haveImu ? num(imu.ax, 2) : na],
+    ["Accel Y (m/s²)", haveImu ? num(imu.ay, 2) : na],
+    ["Accel Z (m/s²)", haveImu ? num(imu.az, 2) : na],
+    ["Gyro X (rad/s)", imu && typeof imu.gx === "number" ? num(imu.gx, 3) : na],
+    ["Gyro Y (rad/s)", imu && typeof imu.gy === "number" ? num(imu.gy, 3) : na],
+    ["Gyro Z (rad/s)", imu && typeof imu.gz === "number" ? num(imu.gz, 3) : na],
+    ["ESP32 ts (s)", typeof a.ts === "number" ? num(a.ts, 1) : na],
   ];
   document.getElementById("sensorGrid").innerHTML = items.map(([l, v]) =>
     `<div><label>${l}</label><b>${v}</b></div>`).join("");
