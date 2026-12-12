@@ -1,4 +1,4 @@
-// GNSS GUARD — ESP32 firmware scaffold.
+// ADR Sense — ESP32 firmware scaffold.
 // Protocol: newline-delimited JSON. hub.py is the ONLY serial reader.
 // Hardware-specific sections are marked TODO; fill after the BOM answers.
 

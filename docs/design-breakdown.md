@@ -1,4 +1,4 @@
-# Phase 1 — Reference design breakdown: AZURA Yacht → GNSS GUARD Defender
+# Phase 1 — Reference design breakdown: AZURA Yacht → ADR Sense Defender
 
 Reference: https://threeui.com/landing-pages/azura-yacht-landing-page
 Status note: the live Pro-gated source could not be screenshotted from this environment (browser backend unavailable); this breakdown is derived from the rendered public page content, its section structure, copy hierarchy and embedded imagery, and is translated into our own implementation. No code, images or proprietary assets from the reference are copied.
@@ -9,9 +9,9 @@ A cinematic one-chapter-per-screen yacht charter journey. Thirteen numbered sect
 
 ## 2. Structural pattern we adapt
 
-| Azura pattern | GNSS GUARD adaptation |
+| Azura pattern | ADR Sense adaptation |
 |---|---|
-| Sticky top nav with brand + section anchors | Top status bar: GNSS GUARD identity, connection dot, GPS / ESP32 / relay health, current mode, clock |
+| Sticky top nav with brand + section anchors | Top status bar: ADR Sense identity, connection dot, GPS / ESP32 / relay health, current mode, clock |
 | Numbered chapters `01…13` | Six detector cards numbered `01 NIS … 06 REPLAY`, each with live value, threshold, state |
 | Hero statement + two primary actions | Verdict panel: huge TRUSTED / SUSPECT / REJECTED word, attack classification, reasons |
 | Data strip (Length / Beam / Guests) | Sensor strip: lat, lon, alt, speed, sats, HDOP, pressure, IMU norm |

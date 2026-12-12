@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def create_app(hub) -> FastAPI:
-    app = FastAPI(title="GNSS GUARD defender hub")
+    app = FastAPI(title="ADR Sense defender hub")
 
     @app.get("/api/status")
     def status():
