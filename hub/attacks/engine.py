@@ -35,11 +35,13 @@ class AttackEngine:
 
     # ---- command intake -------------------------------------------------
 
-    def execute(self, cmd: str, params: dict[str, Any]) -> tuple[bool, str]:
+    def execute(self, cmd: str, params: dict[str, Any], has_fix: bool = True) -> tuple[bool, str]:
         s = self.state
         now = time.time()
 
         if cmd == "JUMP":
+            if not has_fix:
+                return False, "awaiting GPS fix (connect antenna)"
             dist_m = float(params.get("distance_m", self.settings.jump_offset_m))
             s.offset_n += dist_m
             s.mode = "JUMP"
@@ -47,6 +49,8 @@ class AttackEngine:
             return True, f"jump applied +{dist_m:.1f} m"
 
         if cmd == "DRAG":
+            if not has_fix:
+                return False, "awaiting GPS fix (connect antenna)"
             s.rate = float(params.get("rate_mps", self.settings.drag_rate_mps))
             s.mode = "DRAG"
             s.params = {"rate_mps": s.rate}

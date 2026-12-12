@@ -34,11 +34,11 @@ onAck((ack) => {
   chip(ack.cmd, ack.status);
   if (ack.status === "APPLIED" || ack.status === "ARMED") {
     document.getElementById("stMode").textContent = ack.cmd === "RESET" ? "IDLE" : ack.cmd;
-  } else if (ack.status === "FAILED") {
-    document.getElementById("stMode").textContent = "FAILED";
   }
   document.getElementById("stDefender").textContent = "ONLINE";
-  document.getElementById("stLast").textContent = `#${ack.seq} ${ack.status}`;
+  document.getElementById("stLast").textContent = ack.status === "FAILED" && ack.detail
+    ? `#${ack.seq} FAILED · ${ack.detail}`
+    : `#${ack.seq} ${ack.status}`;
   document.getElementById("cvSeq").textContent = `#${ack.seq}`;
   if (["ARMED", "APPLIED", "FAILED"].includes(ack.status)) {
     pushHistory(ack.seq, ack.cmd, state.paramsBySeq[ack.seq] || {}, ack.status);

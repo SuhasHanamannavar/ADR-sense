@@ -83,7 +83,7 @@ function onFrame() {
     if (state.rawPts.length > 600) state.rawPts.shift();
   }
   if (state.raw && state.raw.fix && state.raw.lat != null && !state.originRaw) state.originRaw = [state.raw.lat, state.raw.lon];
-  if (window.globe) globe.update(a, state.raw, state.verdict && state.verdict.state !== "TRUSTED");
+  if (window.globe) globe.update(a, state.raw, state.verdict && state.verdict.state !== "PROCEED");
   renderCompare(a);
   drawMap();
   renderVerdict();
@@ -146,7 +146,7 @@ function drawMap() {
 function renderVerdict() {
   const v = state.verdict; if (!v) return;
   const box = document.querySelector(".verdict");
-  box.className = "verdict panel " + v.state.toLowerCase();
+  box.className = "verdict panel " + v.state.toLowerCase().replace(/\s+/g, "-");
   document.getElementById("vWord").textContent = v.state;
   document.getElementById("vAttack").textContent = v.attack_type;
   document.getElementById("vSigma").textContent = v.sigma != null ? v.sigma.toFixed(2) : "—";

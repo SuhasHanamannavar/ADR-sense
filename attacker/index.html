@@ -68,7 +68,7 @@
 <section class="section alt" id="detectors">
   <p class="secnum">02 / DETECTION ENGINE</p>
   <h2>Six independent detection checks.</h2>
-  <p class="lede">Each check emits a flag, a live number and a threshold. Fusion raises SUSPECT on soft evidence and REJECTED on hard evidence; missing sensors lower confidence, never fabricate a verdict.</p>
+  <p class="lede">Each check emits a flag, a live number and a threshold. Fusion raises NOT TRUSTED on soft evidence and WARNING on hard evidence; missing sensors lower confidence, never fabricate a verdict.</p>
   <div class="grid3">
     <article class="dcard reveal"><b>01</b><h3>NIS</h3><p>Kalman-filter innovation, chi-square test. Value and threshold exposed; catches instant jumps.</p><span class="metric">nis · nis_threshold</span></article>
     <article class="dcard core reveal"><b>02</b><h3>CUSUM</h3><p>Cumulative sum on innovations — the core contribution. Catches slow drags that evade naive thresholds.</p><span class="metric">cusum · accumulation</span></article>
@@ -87,7 +87,7 @@
     <article class="areveal core reveal"><b>DRAG</b><p>Offset integrates at a configurable rate (default 0.5 m/s) — small enough to dodge a naive threshold, sustained enough to trip CUSUM.</p><span class="pill">CUSUM core demo</span></article>
     <article class="areveal reveal"><b>REPLAY</b><p>Labelled CSV track replaces GPS lat / lon / alt; live timestamps kept; IMU and barometer never replaced.</p><span class="pill">Replay check</span></article>
     <article class="areveal reveal"><b>JAM</b><p>Position freezes, fix = 0, sats = 0. Detector coasts on dead reckoning with a running DR timer.</p><span class="pill">Signal health · DR coast</span></article>
-    <article class="areveal reveal"><b>RESET</b><p>Zeroes offsets and restores the live stream; hold-to-confirm gesture, no modal dialog.</p><span class="pill">restore trusted</span></article>
+    <article class="areveal reveal"><b>RESET</b><p>Zeroes offsets and restores the live stream; hold-to-confirm gesture, no modal dialog.</p><span class="pill">restore proceed</span></article>
   </div>
 </section>
 

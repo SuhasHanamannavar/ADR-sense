@@ -1,7 +1,7 @@
-"""Sensor fusion: six check results -> TRUSTED / SUSPECT / REJECTED.
+"""Sensor fusion: six check results -> PROCEED / NOT TRUSTED / WARNING.
 
-Missing data never causes REJECTED; it marks the check unavailable and lowers
-sigma (confidence). Hard evidence rejects; soft evidence only suspects.
+Missing data never causes WARNING; it marks the check unavailable and lowers
+sigma (confidence). Hard evidence triggers WARNING; soft evidence triggers NOT TRUSTED.
 """
 from __future__ import annotations
 
@@ -39,7 +39,15 @@ def fuse(results: dict, mode: str, dh: float, dr_timer: float) -> dict:
             soft.append(name)
             reasons.append(f"{r.label}: {r.reason}")
 
-    state = "REJECTED" if hard else ("SUSPECT" if soft else "TRUSTED")
+    if mode == "JAM" and "signal" not in hard:
+        if dr_timer >= 2.0:
+            hard.append("signal")
+            reasons.insert(0, "Signal health: GNSS jamming active")
+        else:
+            soft.append("signal")
+            reasons.insert(0, "Signal health: GNSS signal jammed / lost lock")
+
+    state = "WARNING" if hard else ("NOT TRUSTED" if soft else "PROCEED")
 
     attack_type = "NONE"
     if mode not in ("IDLE", ""):

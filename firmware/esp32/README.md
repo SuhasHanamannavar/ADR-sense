@@ -18,9 +18,9 @@ The sketch speaks the JSON line protocol in `docs/serial-protocol.md`:
 
 | Verdict | LED | Buzzer | LCD |
 |---|---|---|---|
-| TRUSTED | green solid | silent | state, coordinates, sats |
-| SUSPECT | yellow solid | one chirp on transition | state + top reason |
-| REJECTED | red slow blink | two chirps on transition (never continuous tone) | state + attack_type |
+| PROCEED | green solid | silent | state, coordinates, sats |
+| NOT TRUSTED | yellow solid | one chirp on transition | state + top reason |
+| WARNING | red slow blink | two chirps on transition (never continuous tone) | state + attack_type |
 
 ## Build
 

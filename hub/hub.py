@@ -41,6 +41,7 @@ class Hub:
         self.status = {"serial": "disconnected", "serial_detail": "no device yet",
                        "relay": "offline", "relay_detail": ""}
         self.last_raw_fix_ts: float | None = None
+        self.last_raw_has_fix: bool = False
         self.jam_start: float | None = None
         self.previous_state = "BOOT"
         self.previous_mode = "IDLE"
@@ -77,7 +78,8 @@ class Hub:
 
     def handle_command(self, cmd, source: str) -> dict:
         with self.lock:
-            ok, detail = self.engine.execute(cmd.cmd, cmd.params)
+            has_fix = True if self.last_frame_ts is None else self.last_raw_has_fix
+            ok, detail = self.engine.execute(cmd.cmd, cmd.params, has_fix=has_fix)
             self.relay.publish_ack(make_ack(cmd, "RECEIVED", f"{source} queue ok"))
             if ok:
                 self._maybe_reset_detectors(cmd.cmd)
@@ -120,7 +122,8 @@ class Hub:
         with self.lock:
             dt = 0.0 if self.last_frame_ts is None else max(0.0, now - self.last_frame_ts)
             self.last_frame_ts = now
-            if raw.get("fix", 0):
+            self.last_raw_has_fix = bool(raw.get("fix", 0))
+            if self.last_raw_has_fix:
                 self.last_raw_fix_ts = now
 
             attacked, meta = self.engine.apply(raw, now)

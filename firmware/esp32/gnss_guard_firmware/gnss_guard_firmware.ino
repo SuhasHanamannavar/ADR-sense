@@ -46,7 +46,7 @@ uint32_t lastFrameMs = 0;
 uint32_t lastI2cRetryMs = 0;
 
 // ---- Verdict & indicator state ----
-enum VerdictState { V_BOOT, V_TRUSTED, V_SUSPECT, V_REJECTED };
+enum VerdictState { V_BOOT, V_PROCEED, V_NOT_TRUSTED, V_WARNING };
 VerdictState currentVerdict = V_BOOT;
 VerdictState prevVerdict = V_BOOT;
 char rxBuf[384];
@@ -122,14 +122,14 @@ void parseVerdictLine(const char *line) {
   p = strchr(p, ':');
   if (!p) return;
   VerdictState next = currentVerdict;
-  if (strstr(p, "\"TRUSTED\"")) next = V_TRUSTED;
-  else if (strstr(p, "\"SUSPECT\"")) next = V_SUSPECT;
-  else if (strstr(p, "\"REJECTED\"")) next = V_REJECTED;
+  if (strstr(p, "\"PROCEED\"") || strstr(p, "\"TRUSTED\"")) next = V_PROCEED;
+  else if (strstr(p, "\"NOT TRUSTED\"") || strstr(p, "\"SUSPECT\"")) next = V_NOT_TRUSTED;
+  else if (strstr(p, "\"WARNING\"") || strstr(p, "\"REJECTED\"")) next = V_WARNING;
   if (next != currentVerdict) {
     prevVerdict = currentVerdict;
     currentVerdict = next;
-    if (next == V_SUSPECT) triggerChirps(1);
-    else if (next == V_REJECTED) triggerChirps(2);
+    if (next == V_NOT_TRUSTED) triggerChirps(1);
+    else if (next == V_WARNING) triggerChirps(2);
   }
 }
 
@@ -168,19 +168,19 @@ void applyIndicators() {
   bool blinkSlow = ((now / 450) % 2) == 0;
 
   switch (currentVerdict) {
-    case V_TRUSTED:
+    case V_PROCEED:
       writePin(PIN_LED_G, HIGH);
       writePin(PIN_LED_Y, LOW);
       writePin(PIN_LED_R, LOW);
       writePin(PIN_LED_BUILTIN, HIGH);
       break;
-    case V_SUSPECT:
+    case V_NOT_TRUSTED:
       writePin(PIN_LED_G, LOW);
       writePin(PIN_LED_Y, HIGH);
       writePin(PIN_LED_R, LOW);
       writePin(PIN_LED_BUILTIN, blinkFast ? HIGH : LOW);
       break;
-    case V_REJECTED:
+    case V_WARNING:
       writePin(PIN_LED_G, LOW);
       writePin(PIN_LED_Y, LOW);
       writePin(PIN_LED_R, blinkSlow ? HIGH : LOW);
