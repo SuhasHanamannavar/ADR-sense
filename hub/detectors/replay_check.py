@@ -33,7 +33,7 @@ class ReplayDetector(Detector):
         ref_g = self.rest_g if self.rest_g is not None else 9.80665
         accel_dyn = abs(accel_norm - ref_g)
         stationary = accel_dyn < 0.35 and gyro < 0.08
-        gps_moving = speed > 0.4
+        gps_moving = speed >= 0.35
         if stationary and gps_moving:
             self.suspicion += 1
         elif self.suspicion > 0:

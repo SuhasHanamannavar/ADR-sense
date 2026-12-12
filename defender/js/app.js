@@ -252,7 +252,7 @@ function renderCompare(a) {
   const replayCheck = state.verdict && state.verdict.checks && state.verdict.checks.replay;
   if (replayCheck && replayCheck.available && replayCheck.detail) {
     const stationary = !!replayCheck.detail.stationary_imu;
-    const moving = (replayCheck.detail.gps_speed || 0) > 0.4;
+    const moving = (replayCheck.detail.gps_speed || 0) >= 0.35;
     setTxt("cmpMotion", stationary && moving ? "MISMATCH" : stationary ? "AGREE · still" : "AGREE · moving",
            stationary && moving ? "bad" : "ok");
   } else if (!a.imu) {
