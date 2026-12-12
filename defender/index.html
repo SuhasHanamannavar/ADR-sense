@@ -3,42 +3,47 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GNSS GUARD · Defender Dashboard</title>
+<title>GNSS GUARD · Detector Console</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">GNSS <em>GUARD</em></div>
-  <div class="status-group">
-    <span class="dot" id="dotSerial"></span><span class="label" id="txtSerial">SERIAL · —</span>
-    <span class="dot" id="dotRelay"></span><span class="label" id="txtRelay">RELAY · —</span>
-    <span class="label mode" id="txtMode">MODE · IDLE</span>
+<header class="titlebar">
+  <div class="traffic"><i></i><i></i><i></i></div>
+  <div class="title">GNSS GUARD <span>· Detector Console</span></div>
+  <div class="pills">
+    <span class="pill" id="pillSerial"><b id="dotSerial"></b><label id="txtSerial">SERIAL —</label></span>
+    <span class="pill" id="pillRelay"><b id="dotRelay"></b><label id="txtRelay">RELAY —</label></span>
+    <span class="pill mode" id="txtMode">MODE · IDLE</span>
   </div>
-  <div class="clock"><span id="txtClock">--:--:--</span><span class="uptime" id="txtUptime">up 0s</span></div>
+  <div class="clock"><span id="txtClock">--:--:--</span><small id="txtUptime">up 0s</small></div>
 </header>
-<div class="disconnected" id="disconnected" hidden>NO SERIAL DEVICE — showing dashboard shell. Connect the ESP32; no sensor values are fabricated.</div>
+<div class="disconnected" id="disconnected" hidden>No serial device connected — dashboard shell only. Connect the ESP32; readings are never fabricated.</div>
 <main class="grid">
-  <section class="map-panel">
-    <div class="panel-head"><h1>Navigation</h1><span class="sub" id="mapSub">awaiting first fix</span></div>
+  <section class="map-card card">
+    <div class="card-head"><h2>Navigation</h2><span class="sub" id="mapSub">awaiting first fix</span></div>
     <canvas id="map"></canvas>
     <div class="map-foot"><span id="coordRead">lat — · lon —</span><span id="scaleRead">scale —</span><span class="north">N ↑</span></div>
   </section>
   <aside class="right">
-    <section class="verdict panel">
+    <section class="verdict card">
+      <div class="v-label">FUSION VERDICT</div>
       <div class="v-word" id="vWord">TRUSTED</div>
-      <div class="v-meta"><span>attack · <b id="vAttack">NONE</b></span><span>confidence σ <b id="vSigma">—</b></span></div>
+      <div class="v-meta"><span>Attack <b id="vAttack">NONE</b></span><span>Confidence σ <b id="vSigma">—</b></span></div>
       <ul class="reasons" id="vReasons"><li>waiting for first frame…</li></ul>
     </section>
-    <section class="detectors panel">
-      <h1>Detection checks</h1>
+    <section class="card detectors">
+      <div class="card-head"><h2>Detection checks</h2><span class="sub">six independent channels</span></div>
       <div class="cards" id="detCards"></div>
     </section>
-    <section class="sensors panel">
-      <h1>Sensors</h1>
+    <section class="card sensors">
+      <div class="card-head"><h2>Sensors</h2><span class="sub">real readings only</span></div>
       <div class="sensor-grid" id="sensorGrid"></div>
     </section>
-    <section class="events panel">
-      <h1>Event timeline</h1>
+    <section class="card events">
+      <div class="card-head"><h2>Event timeline</h2></div>
       <ul id="eventList"><li class="muted">no events yet</li></ul>
     </section>
   </aside>

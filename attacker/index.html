@@ -3,41 +3,125 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GNSS GUARD · Spoofing Detection Console</title>
+<title>GNSS GUARD — GNSS Spoofing Detection & Resilient Navigation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/hero.css">
 </head>
 <body>
-<main class="hero">
+<nav class="nav">
+  <div class="brand">GNSS <b>GUARD</b></div>
+  <div class="links">
+    <a href="#detectors">Detectors</a><a href="#attacks">Attacks</a>
+    <a href="#hardware">Hardware</a><a href="#architecture">Architecture</a>
+    <a class="navbtn" href="attacker.html">Attack Console</a>
+  </div>
+</nav>
+
+<header class="hero">
   <div class="slides" id="slides">
-    <figure class="slide active" data-caption="01 · Observe — real sensor truth before anyone trusts a position">
-      <img src="assets/hero-1.png" alt="Analyst in the field recording observations">
-    </figure>
-    <figure class="slide" data-caption="02 · Compare — six independent checks test every reading against physics">
-      <img src="assets/hero-2.png" alt="Cross-checking reports and readings">
-    </figure>
-    <figure class="slide" data-caption="03 · Detect — the verdict converges: trusted, suspected, rejected">
-      <img src="assets/hero-3.png" alt="Targeted focus under scrutiny">
-    </figure>
+    <figure class="slide active"><img src="assets/hero-1.png" alt="Field observation"></figure>
+    <figure class="slide"><img src="assets/hero-2.png" alt="Cross-checking readings"></figure>
+    <figure class="slide"><img src="assets/hero-3.png" alt="Verdict under scrutiny"></figure>
   </div>
   <div class="veil"></div>
-  <div class="content">
-    <nav class="top">
-      <div class="brand">GNSS <em>GUARD</em></div>
-      <div class="links"><a href="attacker.html">Attacker Console</a><a href="defender/">Detector Console</a></div>
-    </nav>
-    <div class="headline">
-      <p class="kicker">GNSS SPOOFING DETECTION · RESILIENT NAVIGATION</p>
-      <h1>Every signal is <em>checked.</em><br>Every verdict is <em>earned.</em></h1>
-      <p class="sub">Two laptops, six detection checks, one live verdict. Attack a receiver on Laptop 1 and watch the detector prove it on Laptop 2 — offline maps, real sensor data, no fake telemetry.</p>
-      <div class="cta-row">
-        <a class="btn primary" href="attacker.html">Open Attack Console</a>
-        <a class="btn ghost" href="defender/">View Detector Console</a>
-      </div>
-      <p class="caption" id="slideCaption">01 · Observe — real sensor truth before anyone trusts a position</p>
-      <div class="dots" id="dots"><button class="on" aria-label="slide 1"></button><button aria-label="slide 2"></button><button aria-label="slide 3"></button></div>
+  <div class="hero-inner">
+    <p class="kicker">GNSS SPOOFING DETECTION · RESILIENT NAVIGATION · TWO LAPTOPS, ONE LIVE VERDICT</p>
+    <h1>See the attack<br><em>before the receiver</em> does.</h1>
+    <p class="sub">A complete end-to-end demo: Laptop 1 launches GNSS spoofing attacks; Laptop 2 reads real GPS, IMU and barometer data, runs six independent detection checks, and renders TRUSTED / SUSPECT / REJECTED on screen and on the device hardware. No fake telemetry. No online map tiles. No serverless hardware magic.</p>
+    <div class="cta-row">
+      <a class="btn primary" href="attacker.html">Open Attack Console</a>
+      <a class="btn ghost" href="defender/">Open Detector Console</a>
     </div>
+    <div class="stats">
+      <div><b>6</b><span>detection checks</span></div>
+      <div><b>5</b><span>attack modes</span></div>
+      <div><b>2</b><span>laptops · live link</span></div>
+      <div><b>0</b><span>online map dependencies</span></div>
+    </div>
+    <div class="dots" id="dots"><button class="on"></button><button></button><button></button></div>
   </div>
-</main>
+</header>
+
+<section class="section" id="overview">
+  <h2 class="reveal">Two laptops, one system</h2>
+  <p class="lede reveal">Attacks travel from the operator console to the defender over a realtime relay (or LAN fallback), are applied at the receiver-output level, and are detected from real sensor values.</p>
+  <div class="grid2">
+    <article class="card reveal">
+      <span class="tag">LAPTOP 1 · ATTACKER</span>
+      <h3>Attack Console</h3>
+      <p>macOS-style operator utility. Publishes JUMP, DRAG, REPLAY, JAM and RESET commands with a SENT → RECEIVED → ARMED → APPLIED lifecycle. APPLIED only appears after Laptop 2 acknowledges.</p>
+      <ul><li>Supabase Realtime primary channel</li><li>Plain HTTP LAN fallback when venue internet fails</li><li>Hold-to-confirm RESET, no modals</li></ul>
+    </article>
+    <article class="card reveal">
+      <span class="tag">LAPTOP 2 · DEFENDER</span>
+      <h3>Detector Console & Hub</h3>
+      <p>Local Python <code>hub.py</code> owns the serial port, applies attack transforms before detection, runs six checks, fuses the verdict, and drives the dashboard plus ESP32 LCD / LED / buzzer.</p>
+      <ul><li>One serial owner — no port-busy failures</li><li>WebSocket dashboard works with Wi-Fi off</li><li>Disconnect, reconnect and soak-tested</li></ul>
+    </article>
+  </div>
+</section>
+
+<section class="section alt" id="detectors">
+  <h2 class="reveal">Six independent detection checks</h2>
+  <p class="lede reveal">Each check emits a flag, a live number and a threshold. Fusion raises SUSPECT on soft evidence and REJECTED on hard evidence; missing sensors degrade confidence, never fabricate a verdict.</p>
+  <div class="grid3">
+    <article class="dcard reveal"><b>01</b><h3>NIS</h3><p>Kalman-filter innovation, chi-square test. Exposes NIS value and threshold; catches instant jumps.</p><span class="metric">nis · nis_threshold</span></article>
+    <article class="dcard reveal core"><b>02</b><h3>CUSUM</h3><p>Cumulative sum on innovations — the core contribution. Catches slow drags that evade naive thresholds.</p><span class="metric">cusum · accumulation</span></article>
+    <article class="dcard reveal"><b>03</b><h3>Barometer</h3><p>Pressure-derived altitude versus GPS altitude. Calibrated baseline; flags altitude spoofing.</p><span class="metric">gps_alt · baro_alt · Δ</span></article>
+    <article class="dcard reveal"><b>04</b><h3>Physics gates</h3><p>Maximum human/vehicle speed, acceleration and per-step teleport distance. Documented configurable limits.</p><span class="metric">speed · accel · step_m</span></article>
+    <article class="dcard reveal"><b>05</b><h3>Signal health</h3><p>Abrupt shifts in satellite count, HDOP and SNR mean. SNR is omitted entirely if the module cannot provide it.</p><span class="metric">sats · hdop · snr_mean</span></article>
+    <article class="dcard reveal"><b>06</b><h3>Replay check</h3><p>IMU says stationary while GPS reports motion — accumulating suspicion against recorded-track replays.</p><span class="metric">imu_state · gps_speed</span></article>
+  </div>
+</section>
+
+<section class="section" id="attacks">
+  <h2 class="reveal">Five attack modes, applied before detection</h2>
+  <div class="attack-list">
+    <article class="areveal reveal"><b>JUMP</b><p>Instant 50 m position offset. dlat = 50 / 111320; dlon = 50 / (111320 · cos(lat)). Catches NIS.</p><span class="pill red">NIS breach</span></article>
+    <article class="areveal reveal core"><b>DRAG</b><p>Offset integrates at a configurable rate (default 0.5 m/s) — small enough to dodge a naive threshold, sustained enough to trip CUSUM.</p><span class="pill yellow">CUSUM core demo</span></article>
+    <article class="areveal reveal"><b>REPLAY</b><p>Labelled CSV track replaces GPS latitude/longitude/altitude; live timestamps kept; IMU and barometer never replaced.</p><span class="pill blue">Replay check</span></article>
+    <article class="areveal reveal"><b>JAM</b><p>Position freezes, fix = 0, sats = 0. Detector coasts on dead reckoning with a running DR timer.</p><span class="pill blue">Signal health · DR coast</span></article>
+    <article class="areveal reveal"><b>RESET</b><p>Zeroes offsets and restores the live stream; hold-to-confirm gesture, no modal dialog.</p><span class="pill green">restore trusted</span></article>
+  </div>
+</section>
+
+<section class="section alt" id="hardware">
+  <h2 class="reveal">Hardware on Laptop 2</h2>
+  <p class="lede reveal">Real readings in, verdict out. The ESP32 forwards sensor frames over USB serial and receives the verdict line back; physical outputs match the dashboard exactly.</p>
+  <div class="grid3 hw">
+    <article class="card reveal"><h3>ESP32</h3><p>USB-serial bridge at up to 50 Hz; JSON frame protocol; sole verdict receiver; drives the indicators.</p></article>
+    <article class="card reveal"><h3>GPS module</h3><p>Lat / lon / altitude / speed, fix flag, satellite count, HDOP, SNR where the module exposes it.</p></article>
+    <article class="card reveal"><h3>IMU</h3><p>Accel and gyro streams feed the replay check and dead-reckoning coast during JAM.</p></article>
+    <article class="card reveal"><h3>Barometer</h3><p>Pressure → altitude comparison against GPS altitude for altitude-spoofing detection.</p></article>
+    <article class="card reveal"><h3>LCD</h3><p>State word, attack classification, coordinates and satellite count mirrored from the hub verdict.</p></article>
+    <article class="card reveal"><h3>LED · Buzzer</h3><p>Green / yellow / red states; transition-only chirps, never a continuous tone; configurable patterns.</p></article>
+  </div>
+  <div class="flow reveal">
+    <span>GPS · IMU · Barometer</span><i>→</i><span>ESP32 · USB JSON ≤50 Hz</span><i>→</i><span>hub.py · attacks + six checks + fusion</span><i>→</i><span>Dashboard · LCD · LED · Buzzer</span>
+  </div>
+</section>
+
+<section class="section" id="architecture">
+  <h2 class="reveal">Architecture that survives a venue Wi-Fi failure</h2>
+  <div class="grid3">
+    <article class="card reveal"><h3>1 · Vercel static console</h3><p>Hosts only the attacker console. Serverless cannot open a serial port or keep a WebSocket — so no hardware logic runs here.</p></article>
+    <article class="card reveal"><h3>2 · Realtime relay</h3><p>Supabase Realtime broadcast carries commands outbound from the console; hub subscribes outbound. No port forwarding, no public IP.</p></article>
+    <article class="card reveal"><h3>3 · Local hub + fallback</h3><p><code>POST /attack</code> and a local attacker page on the LAN when internet drops. Dashboard stays alive offline; the map draws from real coordinates only.</p></article>
+  </div>
+  <p class="note reveal">Hard rules: one process owns the COM port; attacks are applied before detection; raw and attacked frames are preserved separately; invalid frames are logged, never invented; disconnected, unavailable and zero-valued states look different on screen.</p>
+</section>
+
+<footer class="footer">
+  <h2>Run the demo in two moves.</h2>
+  <p>Open the attack console, fire a mode, watch the defender verdict move.</p>
+  <div class="cta-row">
+    <a class="btn primary" href="attacker.html">Attack Console</a>
+    <a class="btn ghost" href="defender/">Detector Console</a>
+  </div>
+  <small>GNSS GUARD · data-layer simulation of the receiver output — radiating real GNSS signals is illegal; the detector cannot tell the difference.</small>
+</footer>
 <script src="js/hero.js"></script>
 </body>
 </html>

@@ -19,8 +19,8 @@ ws.onopen = () => {};
 function setConn(kind, on, detail) {
   const dot = document.getElementById(kind === "serial" ? "dotSerial" : "dotRelay");
   const txt = document.getElementById(kind === "serial" ? "txtSerial" : "txtRelay");
-  dot.className = "dot " + (on ? "on" : "off");
-  txt.textContent = `${kind.toUpperCase()} · ${detail || (on ? "connected" : "disconnected")}`;
+  if (dot) dot.className = on ? "on" : "off";
+  if (txt) txt.textContent = `${kind.toUpperCase()} · ${detail || (on ? "connected" : "disconnected")}`;
 }
 
 function renderStatus() {
