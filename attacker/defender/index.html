@@ -24,7 +24,10 @@
 <main class="grid">
   <section class="map-card card">
     <div class="card-head"><h2>Navigation</h2><span class="sub" id="mapSub">awaiting first fix</span></div>
-    <canvas id="globe"></canvas>
+    <div class="globe-frame">
+      <div class="mac-bar"><i class="r"></i><i class="y"></i><i class="g"></i><span>Globe Type Study · live fix marker</span></div>
+      <iframe id="globeIframe" title="Globe Type Study" sandbox="allow-scripts"></iframe>
+    </div>
     <canvas id="map"></canvas>
     <div class="map-foot"><span id="coordRead">lat — · lon —</span><span id="scaleRead">scale —</span><span class="north">N ↑</span></div>
   </section>
@@ -61,7 +64,7 @@
   </aside>
 </main>
 <script src="/js/config.js"></script>
-<script src="/defender/js/globe.js"></script>
+<script src="/defender/js/globestudy.js"></script>
 <script src="/defender/js/app.js"></script>
 </body>
 </html>

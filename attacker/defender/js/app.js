@@ -1,35 +1,33 @@
 const state = { raw: null, attacked: null, verdict: null, status: {}, origin: null,
   rawPts: [], atkPts: [], events: [], boot: null };
 
-function handleMessage(msg) {
-  if (!msg) return;
-  if (msg.type === "frame") {
-    state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status;
-    onFrame();
-  } else if (msg.type === "event") {
-    addEvent(msg.event);
-  } else if (msg.type === "status" || msg.type === "hello") {
-    state.status = msg.status || state.status;
-    if (Array.isArray(msg.events)) {
-      state.events = msg.events.slice(-8).reverse();
-      renderEvents();
-    }
-    if (msg.frame) {
-      state.raw = msg.frame.raw; state.attacked = msg.frame.attacked; state.verdict = msg.frame.verdict;
-      onFrame();
-    } else {
-      renderStatus();
-      renderChecks();
-      renderSensors();
-    }
-  }
-}
-
 let ws = null;
 function connectWs() {
   const wsProto = location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${wsProto}://${location.host}/ws`);
-  ws.onmessage = (e) => handleMessage(JSON.parse(e.data));
+  ws.onmessage = (e) => {
+    const msg = JSON.parse(e.data);
+    if (msg.type === "frame") {
+      state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status;
+      onFrame();
+    } else if (msg.type === "event") {
+      addEvent(msg.event);
+    } else if (msg.type === "status" || msg.type === "hello") {
+      state.status = msg.status || state.status;
+      if (Array.isArray(msg.events)) {
+        state.events = msg.events.slice(-8).reverse();
+        renderEvents();
+      }
+      if (msg.frame) {
+        state.raw = msg.frame.raw; state.attacked = msg.frame.attacked; state.verdict = msg.frame.verdict;
+        onFrame();
+      } else {
+        renderStatus();
+        renderChecks();
+        renderSensors();
+      }
+    }
+  };
   ws.onclose = () => {
     setConn("serial", false, "WebSocket closed");
     const b = document.getElementById("disconnected");
@@ -38,45 +36,7 @@ function connectWs() {
   };
   ws.onopen = () => {};
 }
-
-async function loadSupabase() {
-  for (const url of [
-    "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm",
-    "https://esm.sh/@supabase/supabase-js@2?bundle",
-  ]) {
-    try { return await import(url); } catch (_) {}
-  }
-  throw new Error("Supabase SDK unreachable");
-}
-
-async function connectRelay() {
-  const cfg = window.GNSS_CONFIG || {};
-  if (!cfg.supabaseUrl || cfg.supabaseUrl.includes("YOUR-PROJECT-REF")) {
-    setConn("relay", false, "unconfigured");
-    setConn("serial", false, "awaiting hub");
-    return;
-  }
-  try {
-    const mod = await loadSupabase();
-    const sb = mod.createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-    const ch = sb.channel(cfg.channelTelemetry || "gnss-guard-telemetry");
-    ch.on("broadcast", { event: "telemetry" }, (pkt) => {
-      handleMessage(pkt.payload);
-    }).subscribe((status) => {
-      const ok = status === "SUBSCRIBED";
-      setConn("relay", ok, ok ? "subscribed" : status);
-    });
-  } catch (err) {
-    setConn("relay", false, "unavailable");
-  }
-}
-
-const cfg = window.GNSS_CONFIG;
-if (cfg && !cfg.useLanFallback) {
-  connectRelay();
-} else {
-  connectWs();
-}
+connectWs();
 
 function setConn(kind, on, detail) {
   const dot = document.getElementById(kind === "serial" ? "dotSerial" : "dotRelay");
@@ -138,13 +98,13 @@ function drawMap() {
   canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr;
   ctx.scale(dpr, dpr);
   const W = canvas.clientWidth, H = canvas.clientHeight;
-  ctx.fillStyle = "#081625"; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(148,196,224,.08)"; ctx.lineWidth = 1;
+  ctx.fillStyle = "#111214"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(255,255,255,.06)"; ctx.lineWidth = 1;
   for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
   const pts = [...state.rawPts, ...state.atkPts];
   if (!pts.length) {
-    ctx.fillStyle = "#9DB8C6"; ctx.font = "13px sans-serif";
+    ctx.fillStyle = "#9BA3AD"; ctx.font = "13px sans-serif";
     ctx.fillText("awaiting GNSS fix — map draws offline from real coordinates", 24, H / 2);
     return;
   }
@@ -161,7 +121,7 @@ function drawMap() {
     arr.forEach((p, i) => { const [x, y] = px(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
     ctx.stroke();
   }
-  track(state.rawPts, "#63B8C9", 1.6);
+  track(state.rawPts, "#30D158", 1.6);
   track(state.atkPts, "#DC3B3B", 1.8);
   const lastA = state.atkPts[state.atkPts.length - 1];
   if (lastA) {
@@ -174,8 +134,8 @@ function drawMap() {
   // scale bar
   const barM = Math.pow(10, Math.floor(Math.log10(span / 3)));
   const barPx = barM * scale;
-  ctx.strokeStyle = "#9DB8C6"; ctx.beginPath(); ctx.moveTo(24, H - 22); ctx.lineTo(24 + barPx, H - 22); ctx.stroke();
-  ctx.fillStyle = "#9DB8C6"; ctx.font = "11px sans-serif";
+  ctx.strokeStyle = "#9BA3AD"; ctx.beginPath(); ctx.moveTo(24, H - 22); ctx.lineTo(24 + barPx, H - 22); ctx.stroke();
+  ctx.fillStyle = "#9BA3AD"; ctx.font = "11px sans-serif";
   ctx.fillText(`${barM.toFixed(0)} m`, 28, H - 28);
   document.getElementById("scaleRead").textContent = `1 px ≈ ${(1 / Math.max(scale, 1e-6)).toFixed(2)} m`;
   const a = state.attacked || {};
