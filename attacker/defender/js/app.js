@@ -112,6 +112,9 @@ function onFrame() {
     state.rawPts.push(toENU(r.lat, r.lon));
     if (state.rawPts.length > 600) state.rawPts.shift();
   }
+  if (state.raw && state.raw.fix && state.raw.lat != null && !state.originRaw) state.originRaw = [state.raw.lat, state.raw.lon];
+  if (window.globe) globe.update(a, state.raw, state.verdict && state.verdict.state !== "TRUSTED");
+  renderCompare(a);
   drawMap();
   renderVerdict();
   renderChecks();
@@ -245,3 +248,44 @@ setInterval(() => {
   document.getElementById("txtClock").textContent = new Date().toLocaleTimeString();
 }, 1000);
 window.addEventListener("resize", drawMap);
+
+
+function pressureAlt(p) { return 44330 * (1 - Math.pow(p / 1013.25, 1 / 5.255)); }
+function hav(lat1, lon1, lat2, lon2) {
+  const R = 6371000, p1 = lat1 * Math.PI / 180, p2 = lat2 * Math.PI / 180;
+  const dp = (lat2 - lat1) * Math.PI / 180, dl = (lon2 - lon1) * Math.PI / 180;
+  const x = Math.sin(dp / 2) ** 2 + Math.cos(p1) * Math.cos(p2) * Math.sin(dl / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+function setTxt(id, v, cls) { const el = document.getElementById(id); if (el) { el.textContent = v; el.className = cls || ""; } }
+function renderCompare(a) {
+  if (!a) return;
+  if (state.originRaw) {
+    const [ol, og] = state.originRaw;
+    setTxt("cmpRef", ol.toFixed(5) + " · " + og.toFixed(5));
+    if (a.lat != null) {
+      const d = hav(ol, og, a.lat, a.lon);
+      setTxt("cmpDist", d.toFixed(1) + " m", d > 40 ? "bad" : d > 15 ? "warn" : "ok");
+    }
+  }
+  setTxt("cmpGpsAlt", typeof a.alt === "number" ? a.alt.toFixed(1) + " m" : "—");
+  const b = a.baro && typeof a.baro.pressure_hpa === "number" ? pressureAlt(a.baro.pressure_hpa) : null;
+  setTxt("cmpBaroAlt", b != null ? b.toFixed(1) + " m" : "—");
+  const baroCheck = state.verdict && state.verdict.checks && state.verdict.checks.barometer;
+  if (baroCheck && baroCheck.available && typeof baroCheck.value === "number") {
+    const d = baroCheck.value;
+    setTxt("cmpAltDelta", (d >= 0 ? "+" : "") + d.toFixed(1) + " m", Math.abs(d) > 25 ? "bad" : Math.abs(d) > 15 ? "warn" : "ok");
+  } else if (b != null && typeof a.alt === "number") {
+    const d = a.alt - b;
+    setTxt("cmpAltDelta", (d >= 0 ? "+" : "") + d.toFixed(1) + " m", Math.abs(d) > 25 ? "bad" : Math.abs(d) > 15 ? "warn" : "ok");
+  }
+  const replayCheck = state.verdict && state.verdict.checks && state.verdict.checks.replay;
+  if (replayCheck && replayCheck.available && replayCheck.detail) {
+    const stationary = !!replayCheck.detail.stationary_imu;
+    const moving = (replayCheck.detail.gps_speed || 0) > 0.4;
+    setTxt("cmpMotion", stationary && moving ? "MISMATCH" : stationary ? "AGREE · still" : "AGREE · moving",
+           stationary && moving ? "bad" : "ok");
+  } else if (!a.imu) {
+    setTxt("cmpMotion", "unavailable");
+  }
+}

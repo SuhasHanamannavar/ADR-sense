@@ -24,6 +24,7 @@
 <main class="grid">
   <section class="map-card card">
     <div class="card-head"><h2>Navigation</h2><span class="sub" id="mapSub">awaiting first fix</span></div>
+    <canvas id="globe"></canvas>
     <canvas id="map"></canvas>
     <div class="map-foot"><span id="coordRead">lat — · lon —</span><span id="scaleRead">scale —</span><span class="north">N ↑</span></div>
   </section>
@@ -33,6 +34,17 @@
       <div class="v-word" id="vWord">TRUSTED</div>
       <div class="v-meta"><span>Attack <b id="vAttack">NONE</b></span><span>Confidence σ <b id="vSigma">—</b></span></div>
       <ul class="reasons" id="vReasons"><li>waiting for first frame…</li></ul>
+    </section>
+    <section class="card compare">
+      <div class="card-head"><h2>Location · cross-sensor check</h2><span class="sub">GPS vs reference · IMU · barometer</span></div>
+      <div class="cmp-grid">
+        <div><label>Reference fix</label><b id="cmpRef">—</b></div>
+        <div><label>Reported deviation</label><b id="cmpDist">—</b></div>
+        <div><label>GPS altitude</label><b id="cmpGpsAlt">—</b></div>
+        <div><label>Baro altitude</label><b id="cmpBaroAlt">—</b></div>
+        <div><label>Altitude Δ</label><b id="cmpAltDelta">—</b></div>
+        <div><label>Motion agreement</label><b id="cmpMotion">—</b></div>
+      </div>
     </section>
     <section class="card detectors">
       <div class="card-head"><h2>Detection checks</h2><span class="sub">six independent channels</span></div>
@@ -48,6 +60,7 @@
     </section>
   </aside>
 </main>
+<script src="js/globe.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>
