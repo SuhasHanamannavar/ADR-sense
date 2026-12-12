@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GNSS GUARD · Defender Dashboard</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">GNSS <em>GUARD</em></div>
+  <div class="status-group">
+    <span class="dot" id="dotSerial"></span><span class="label" id="txtSerial">SERIAL · —</span>
+    <span class="dot" id="dotRelay"></span><span class="label" id="txtRelay">RELAY · —</span>
+    <span class="label mode" id="txtMode">MODE · IDLE</span>
+  </div>
+  <div class="clock"><span id="txtClock">--:--:--</span><span class="uptime" id="txtUptime">up 0s</span></div>
+</header>
+<div class="disconnected" id="disconnected" hidden>NO SERIAL DEVICE — showing dashboard shell. Connect the ESP32; no sensor values are fabricated.</div>
+<main class="grid">
+  <section class="map-panel">
+    <div class="panel-head"><h1>Navigation</h1><span class="sub" id="mapSub">awaiting first fix</span></div>
+    <canvas id="map"></canvas>
+    <div class="map-foot"><span id="coordRead">lat — · lon —</span><span id="scaleRead">scale —</span><span class="north">N ↑</span></div>
+  </section>
+  <aside class="right">
+    <section class="verdict panel">
+      <div class="v-word" id="vWord">TRUSTED</div>
+      <div class="v-meta"><span>attack · <b id="vAttack">NONE</b></span><span>confidence σ <b id="vSigma">—</b></span></div>
+      <ul class="reasons" id="vReasons"><li>waiting for first frame…</li></ul>
+    </section>
+    <section class="detectors panel">
+      <h1>Detection checks</h1>
+      <div class="cards" id="detCards"></div>
+    </section>
+    <section class="sensors panel">
+      <h1>Sensors</h1>
+      <div class="sensor-grid" id="sensorGrid"></div>
+    </section>
+    <section class="events panel">
+      <h1>Event timeline</h1>
+      <ul id="eventList"><li class="muted">no events yet</li></ul>
+    </section>
+  </aside>
+</main>
+<script src="js/app.js"></script>
+</body>
+</html>

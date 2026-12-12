@@ -1,0 +1,162 @@
+const state = { raw: null, attacked: null, verdict: null, status: {}, origin: null,
+  rawPts: [], atkPts: [], events: [] };
+
+const wsProto = location.protocol === "https:" ? "wss" : "ws";
+const ws = new WebSocket(`${wsProto}://${location.host}/ws`);
+ws.onmessage = (e) => {
+  const msg = JSON.parse(e.data);
+  if (msg.type === "frame") { state.raw = msg.raw; state.attacked = msg.attacked; state.verdict = msg.verdict; state.status = msg.status; onFrame(); }
+  else if (msg.type === "event") { addEvent(msg.event); }
+  else if (msg.type === "status" || msg.type === "hello") { state.status = msg.status || state.status; renderStatus(); }
+};
+ws.onclose = () => setConn("serial", false, "WS closed");
+ws.onopen = () => {};
+
+function setConn(kind, on, detail) {
+  const dot = document.getElementById(kind === "serial" ? "dotSerial" : "dotRelay");
+  const txt = document.getElementById(kind === "serial" ? "txtSerial" : "txtRelay");
+  dot.className = "dot " + (on ? "on" : "off");
+  txt.textContent = `${kind.toUpperCase()} · ${detail || (on ? "connected" : "disconnected")}`;
+}
+
+function renderStatus() {
+  const s = state.status || {};
+  setConn("serial", s.serial === "connected", s.serial_detail || s.serial);
+  setConn("relay", s.relay === "connected", s.relay_detail || s.relay);
+  document.getElementById("txtMode").textContent = `MODE · ${s.mode || "IDLE"}`;
+  const up = s.uptime ? Math.floor(s.uptime - (state.boot || s.uptime)) : 0;
+  if (s.uptime && !state.boot) state.boot = s.uptime;
+  document.getElementById("txtUptime").textContent = `up ${up}s`;
+  document.getElementById("disconnected").hidden = s.serial === "connected";
+}
+
+function toENU(lat, lon) {
+  if (!state.origin) state.origin = [lat, lon];
+  const R = 111320.0;
+  const n = (lat - state.origin[0]) * R;
+  const e = (lon - state.origin[1]) * R * Math.cos(lat * Math.PI / 180);
+  return [e, n];
+}
+
+function onFrame() {
+  renderStatus();
+  const a = state.attacked || {};
+  if (a.fix && a.lat != null) {
+    state.atkPts.push(toENU(a.lat, a.lon));
+    if (state.atkPts.length > 600) state.atkPts.shift();
+  }
+  const r = state.raw || {};
+  if (r.fix && r.lat != null) {
+    state.rawPts.push(toENU(r.lat, r.lon));
+    if (state.rawPts.length > 600) state.rawPts.shift();
+  }
+  drawMap();
+  renderVerdict();
+  renderChecks();
+  renderSensors();
+}
+
+const canvas = document.getElementById("map");
+function drawMap() {
+  const ctx = canvas.getContext("2d");
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = canvas.clientWidth * dpr; canvas.height = canvas.clientHeight * dpr;
+  ctx.scale(dpr, dpr);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  ctx.fillStyle = "#081625"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(148,196,224,.08)"; ctx.lineWidth = 1;
+  for (let x = 0; x < W; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+  for (let y = 0; y < H; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  const pts = [...state.rawPts, ...state.atkPts];
+  if (!pts.length) {
+    ctx.fillStyle = "#9DB8C6"; ctx.font = "13px sans-serif";
+    ctx.fillText("awaiting GNSS fix — map draws offline from real coordinates", 24, H / 2);
+    return;
+  }
+  let minE = Infinity, maxE = -Infinity, minN = Infinity, maxN = -Infinity;
+  pts.forEach(([e, n]) => { minE = Math.min(minE, e); maxE = Math.max(maxE, e); minN = Math.min(minN, n); maxN = Math.max(maxN, n); });
+  const span = Math.max(maxE - minE, maxN - minN, 20);
+  const scale = Math.min((W - 80) / span, (H - 80) / span);
+  const cx = W / 2, cy = H / 2;
+  const px = ([e, n]) => [cx + (e - (minE + maxE) / 2) * scale, cy - (n - (minN + maxN) / 2) * scale];
+
+  function track(arr, color, width) {
+    if (arr.length < 2) return;
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.beginPath();
+    arr.forEach((p, i) => { const [x, y] = px(p); i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); });
+    ctx.stroke();
+  }
+  track(state.rawPts, "#63B8C9", 1.6);
+  track(state.atkPts, "#DC3B3B", 1.8);
+  const lastA = state.atkPts[state.atkPts.length - 1];
+  if (lastA) {
+    const [x, y] = px(lastA);
+    const sig = (state.verdict && state.verdict.sigma != null) ? state.verdict.sigma : 0.8;
+    const r = (1 - sig) * 46 + 8;
+    ctx.fillStyle = "rgba(220,59,59,.12)"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#DC3B3B"; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+  }
+  // scale bar
+  const barM = Math.pow(10, Math.floor(Math.log10(span / 3)));
+  const barPx = barM * scale;
+  ctx.strokeStyle = "#9DB8C6"; ctx.beginPath(); ctx.moveTo(24, H - 22); ctx.lineTo(24 + barPx, H - 22); ctx.stroke();
+  ctx.fillStyle = "#9DB8C6"; ctx.font = "11px sans-serif";
+  ctx.fillText(`${barM.toFixed(0)} m`, 28, H - 28);
+  document.getElementById("scaleRead").textContent = `1 px ≈ ${(1 / Math.max(scale, 1e-6)).toFixed(2)} m`;
+  const a = state.attacked || {};
+  document.getElementById("coordRead").textContent = a.lat != null
+    ? `lat ${a.lat.toFixed(6)} · lon ${a.lon.toFixed(6)}` : "lat — · lon —";
+}
+
+function renderVerdict() {
+  const v = state.verdict; if (!v) return;
+  const box = document.querySelector(".verdict");
+  box.className = "verdict panel " + v.state.toLowerCase();
+  document.getElementById("vWord").textContent = v.state;
+  document.getElementById("vAttack").textContent = v.attack_type;
+  document.getElementById("vSigma").textContent = v.sigma != null ? v.sigma.toFixed(2) : "—";
+  const ul = document.getElementById("vReasons");
+  ul.innerHTML = (v.reasons && v.reasons.length) ? v.reasons.map((r) => `<li>${r}</li>`).join("")
+    : `<li>all checks within tolerance</li>`;
+}
+
+function renderChecks() {
+  const checks = (state.verdict && state.verdict.checks) || {};
+  const wrap = document.getElementById("detCards");
+  const labels = { nis: "01 · NIS", cusum: "02 · CUSUM", barometer: "03 · Barometer",
+    physics: "04 · Physics", signal: "05 · Signal", replay: "06 · Replay" };
+  wrap.innerHTML = Object.keys(labels).map((k) => {
+    const c = checks[k] || { available: false, value: "—", threshold: "—", reason: "waiting", detail: {} };
+    const chip = !c.available ? ["na", "N/A"] : c.flag ? ["bad", "ALERT"] : c.warn ? ["warn", "WARN"] : ["ok", "OK"];
+    const thr = c.threshold != null ? `thr ${Number(c.threshold).toFixed(2)}` : "no threshold";
+    return `<div class="card"><h3>${labels[k]}<span class="chip ${chip[0]}">${chip[1]}</span></h3>
+      <div class="val">${c.value ?? "—"}</div><div class="thr">${thr}</div><div class="why">${c.reason}</div></div>`;
+  }).join("");
+}
+
+function renderSensors() {
+  const a = state.attacked || {};
+  const r = state.raw || {};
+  const num = (v, d = 2) => (typeof v === "number" ? v.toFixed(d) : "—");
+  const imu = a.imu || {};
+  const imuN = typeof imu.az === "number" ? Math.sqrt((imu.ax || 0) ** 2 + (imu.ay || 0) ** 2 + (imu.az || 0) ** 2).toFixed(2) : "—";
+  const items = [
+    ["Latitude", num(a.lat, 6)], ["Longitude", num(a.lon, 6)], ["GPS alt (m)", num(a.alt)],
+    ["Speed (m/s)", num(a.speed)], ["Satellites", a.sats ?? "—"], ["HDOP", num(a.hdop)],
+    ["Pressure (hPa)", a.baro ? num(a.baro.pressure_hpa, 1) : "—"], ["IMU norm (m/s²)", imuN],
+  ];
+  document.getElementById("sensorGrid").innerHTML = items.map(([l, v]) =>
+    `<div><label>${l}</label><b>${v}</b></div>`).join("");
+}
+
+function addEvent(ev) {
+  state.events.unshift(ev);
+  if (state.events.length > 8) state.events.pop();
+  document.getElementById("eventList").innerHTML = state.events.map((e) =>
+    `<li><span class="t">${new Date(e.ts).toLocaleTimeString()}</span>${e.kind}: ${e.state || e.mode || e.detail || ""}</li>`).join("");
+}
+
+setInterval(() => {
+  document.getElementById("txtClock").textContent = new Date().toLocaleTimeString();
+}, 1000);
+window.addEventListener("resize", drawMap);

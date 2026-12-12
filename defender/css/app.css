@@ -1,0 +1,52 @@
+:root{
+  --sea-0:#050E18; --sea-1:#0A1B2C; --sea-2:#10293D; --sea-3:#183A55;
+  --line:rgba(148,196,224,.16); --foam:#E9F1F5; --mist:#9DB8C6;
+  --teal:#63B8C9; --ivory:#E7DCC3; --ok:#1F9D55; --warn:#D99A2B; --bad:#DC3B3B;
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:var(--sea-0);color:var(--foam);
+  font-family:-apple-system,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;overflow:hidden}
+.topbar{height:56px;display:flex;align-items:center;gap:18px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--sea-1)}
+.brand{font-size:17px;font-weight:700;letter-spacing:.06em}.brand em{color:var(--teal);font-style:italic;font-family:Georgia,serif}
+.status-group{display:flex;align-items:center;gap:8px;flex:1}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--mist)}
+.dot.on{background:var(--ok);box-shadow:0 0 8px rgba(31,157,85,.6)}
+.dot.off{background:var(--bad)}
+.dot.warn{background:var(--warn)}
+.label{font-size:12px;color:var(--mist);text-transform:uppercase;letter-spacing:.05em}
+.label.mode{color:var(--ivory);margin-left:14px;font-weight:600}
+.clock{text-align:right;font-variant-numeric:tabular-nums}.clock span{display:block;font-size:14px}.uptime{font-size:11px;color:var(--mist)}
+.disconnected{padding:8px 18px;background:rgba(217,58,58,.12);color:#F2B4B2;font-size:12px;border-bottom:1px solid rgba(220,59,59,.3)}
+.grid{display:grid;grid-template-columns:7fr 5fr;gap:12px;padding:12px;height:calc(100vh - 56px)}
+.map-panel{background:var(--sea-1);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;min-height:0}
+.panel-head{display:flex;justify-content:space-between;align-items:baseline;padding:12px 14px 6px}
+.panel-head h1,.panel h1{font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--mist);margin:0;font-weight:600}
+.sub{font-size:11px;color:var(--mist)}
+#map{flex:1;width:100%;min-height:0}
+.map-foot{display:flex;justify-content:space-between;padding:8px 14px 12px;font-size:12px;color:var(--mist);font-variant-numeric:tabular-nums}
+.north{color:var(--teal)}
+.right{display:grid;grid-template-rows:auto auto 1fr auto;gap:12px;min-height:0}
+.panel{background:var(--sea-1);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-height:0}
+.verdict .v-word{font-family:Georgia,serif;font-size:44px;font-weight:700;letter-spacing:.02em}
+.verdict.trusted .v-word{color:var(--ok)}.verdict.suspect .v-word{color:var(--warn)}.verdict.rejected .v-word{color:var(--bad)}
+.v-meta{display:flex;gap:22px;margin:6px 0 8px;font-size:12px;color:var(--mist)}
+.v-meta b{color:var(--foam);font-variant-numeric:tabular-nums}
+.reasons{margin:0;padding-left:16px;font-size:12px;color:var(--mist);max-height:56px;overflow:auto}
+.detectors .cards{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.card{background:var(--sea-2);border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.card h3{margin:0 0 4px;font-size:11px;color:var(--mist);font-weight:600;letter-spacing:.03em}
+.card .val{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}
+.card .thr{font-size:10px;color:var(--mist)}
+.card .chip{display:inline-block;font-size:10px;font-weight:700;padding:2px 7px;border-radius:999px;margin-left:6px}
+.chip.ok{background:rgba(31,157,85,.18);color:var(--ok)}
+.chip.warn{background:rgba(217,154,43,.18);color:var(--warn)}
+.chip.bad{background:rgba(220,59,59,.2);color:#F08A86}
+.chip.na{background:rgba(157,184,198,.15);color:var(--mist)}
+.card .why{font-size:10px;color:var(--mist);margin-top:4px;min-height:22px}
+.sensor-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px 12px;margin-top:8px;font-size:12px}
+.sensor-grid div label{display:block;color:var(--mist);font-size:10px;text-transform:uppercase;letter-spacing:.04em}
+.sensor-grid b{font-variant-numeric:tabular-nums;font-size:13px}
+#eventList{margin:8px 0 0;padding:0;list-style:none;font-size:12px;max-height:120px;overflow:auto}
+#eventList li{padding:5px 8px;border-left:2px solid var(--teal);margin-bottom:5px;background:var(--sea-2);border-radius:0 8px 8px 0}
+#eventList li .t{color:var(--mist);font-size:10px;margin-right:8px}
+.muted{color:var(--mist)}
