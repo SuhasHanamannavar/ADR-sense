@@ -62,3 +62,10 @@ html,body{height:100%;margin:0;background:radial-gradient(1200px 700px at 70% -1
 #eventList .t{color:var(--faint);font:500 10px var(--mono);margin-right:8px}
 .muted{color:var(--faint)}
 @media (max-width:900px){.grid{grid-template-columns:1fr}.right{grid-template-rows:none}}
+
+#globe{height:188px;width:100%;border-radius:10px;background:#0E141B;margin-bottom:10px;cursor:grab}
+#globe:active{cursor:grabbing}
+.compare .cmp-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px 18px;margin-top:8px}
+.compare label{display:block;color:var(--faint);font-size:10px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+.compare b{font:500 13px var(--mono);font-variant-numeric:tabular-nums}
+.compare b.bad{color:var(--red)}.compare b.warn{color:var(--yellow)}.compare b.ok{color:var(--green)}
