@@ -37,10 +37,14 @@ def test_hub_end_to_end_jump_and_reset():
     assert hub.last_frame["verdict"]["state"] == "PROCEED"
 
 
-def test_hub_no_fix_blocks_jump_drag_and_allows_jam_replay():
+def test_hub_no_fix_allows_attacks_while_raw_stays_untouched():
     hub = Hub()
     hub.reader.write_line = lambda obj: True
-    raw = {"ts": 1.0, "fix": 0, "lat": None, "lon": None, "alt": None, "speed": None, "sats": 0}
+    raw = {
+        "ts": 1.0, "fix": 0, "lat": None, "lon": None, "alt": None, "speed": None, "sats": 0,
+        "imu": {"ax": -8.66, "ay": -0.2, "az": 5.8, "gx": 0.0, "gy": -0.04, "gz": 0.0},
+        "baro": {"pressure_hpa": 918.3, "temp_c": 26.5},
+    }
     assert validate_sensor_frame(raw).ok
     hub.on_frame(raw, 100.0)
     v = hub.last_frame["verdict"]
@@ -49,11 +53,23 @@ def test_hub_no_fix_blocks_jump_drag_and_allows_jam_replay():
     assert not v["checks"]["barometer"]["available"]
     assert not v["checks"]["replay"]["available"]
 
-    assert hub.handle_lan_command({"cmd": "JUMP", "params": {"distance_m": 50.0}, "seq": 1})["status"] == "FAILED"
-    assert hub.handle_lan_command({"cmd": "DRAG", "params": {"rate_mps": 0.5}, "seq": 2})["status"] == "FAILED"
+    assert hub.handle_lan_command({"cmd": "JUMP", "params": {"distance_m": 50.0}, "seq": 1})["status"] == "ARMED"
+    hub.on_frame(raw, 100.2)
+    assert hub.last_frame["raw"]["fix"] == 0
+    assert hub.last_frame["verdict"]["state"] == "WARNING"
+    assert hub.last_frame["verdict"]["attack_type"] == "JUMP"
 
-    assert hub.handle_lan_command({"cmd": "JAM", "params": {}, "seq": 3})["status"] == "ARMED"
-    hub.on_frame(raw, 100.5)
+    assert hub.handle_lan_command({"cmd": "RESET", "params": {}, "seq": 2})["status"] == "APPLIED"
+    hub.on_frame(raw, 100.4)
+    assert hub.last_frame["verdict"]["state"] == "PROCEED"
+
+    assert hub.handle_lan_command({"cmd": "DRAG", "params": {"rate_mps": 0.5}, "seq": 3})["status"] == "ARMED"
+    hub.on_frame(raw, 100.6)
+    assert hub.last_frame["verdict"]["state"] == "WARNING"
+    assert hub.last_frame["verdict"]["attack_type"] == "DRAG"
+
+    assert hub.handle_lan_command({"cmd": "JAM", "params": {}, "seq": 4})["status"] == "ARMED"
+    hub.on_frame(raw, 100.8)
     assert hub.last_frame["verdict"]["state"] == "NOT TRUSTED"
     hub.on_frame(raw, 103.0)
     assert hub.last_frame["verdict"]["state"] == "WARNING"

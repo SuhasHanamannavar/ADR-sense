@@ -52,10 +52,11 @@ def fuse(results: dict, mode: str, dh: float, dr_timer: float) -> dict:
     attack_type = "NONE"
     if mode not in ("IDLE", ""):
         attack_type = mode
-    for name in hard or soft:
-        if name in ATTACK_BY_CHECK:
-            attack_type = ATTACK_BY_CHECK[name]
-            break
+    else:
+        for name in hard or soft:
+            if name in ATTACK_BY_CHECK:
+                attack_type = ATTACK_BY_CHECK[name]
+                break
 
     sigma = round(sigma_num / sigma_den, 3) if sigma_den > 0 else 0.0
     nis_r = results.get("nis")

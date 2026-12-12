@@ -32,6 +32,17 @@ class AttackEngine:
         self.settings = settings
         self.recordings_dir = recordings_dir
         self.state = AttackState()
+        self.last_fix_anchor: tuple[float, float, float] | None = None
+
+    def _fallback_anchor(self) -> tuple[float, float, float]:
+        if self.last_fix_anchor is not None:
+            return self.last_fix_anchor
+        try:
+            player = load_track(self.recordings_dir, "sample_track")
+            r = player.rows[0]
+            return float(r.lat), float(r.lon), float(r.alt if r.alt is not None else 12.0)
+        except Exception:
+            return 43.6964, 7.2688, 12.0
 
     # ---- command intake -------------------------------------------------
 
@@ -40,8 +51,6 @@ class AttackEngine:
         now = time.time()
 
         if cmd == "JUMP":
-            if not has_fix:
-                return False, "awaiting GPS fix (connect antenna)"
             dist_m = float(params.get("distance_m", self.settings.jump_offset_m))
             s.offset_n += dist_m
             s.mode = "JUMP"
@@ -49,8 +58,6 @@ class AttackEngine:
             return True, f"jump applied +{dist_m:.1f} m"
 
         if cmd == "DRAG":
-            if not has_fix:
-                return False, "awaiting GPS fix (connect antenna)"
             s.rate = float(params.get("rate_mps", self.settings.drag_rate_mps))
             s.mode = "DRAG"
             s.params = {"rate_mps": s.rate}
@@ -101,17 +108,33 @@ class AttackEngine:
             "transformed": False,
         }
 
-        # DRAG integration (metres, converted to degrees against current lat)
-        if s.mode == "DRAG" and s.last_frame_ts is not None and raw.get("fix", 0):
+        if raw.get("fix", 0) and raw.get("lat") is not None and raw.get("lon") is not None:
+            self.last_fix_anchor = (
+                float(raw["lat"]),
+                float(raw["lon"]),
+                float(raw["alt"]) if raw.get("alt") is not None else 0.0,
+            )
+
+        # DRAG integration (metres, converted to degrees against base lat)
+        if s.mode == "DRAG" and s.last_frame_ts is not None:
             dt = max(0.0, now - s.last_frame_ts)
             s.offset_n += s.rate * dt
             meta["transformed"] = True
             meta["dt"] = dt
         s.last_frame_ts = now
 
-        if s.mode in ("JUMP", "DRAG") and raw.get("fix", 0):
-            lat = float(raw["lat"])
-            lon = float(raw["lon"])
+        if s.mode in ("JUMP", "DRAG"):
+            if raw.get("fix", 0) and raw.get("lat") is not None and raw.get("lon") is not None:
+                lat = float(raw["lat"])
+                lon = float(raw["lon"])
+            else:
+                lat, lon, anchor_alt = self._fallback_anchor()
+                attacked["fix"] = 1
+                if attacked.get("alt") is None:
+                    attacked["alt"] = anchor_alt
+                if attacked.get("speed") is None:
+                    attacked["speed"] = 0.0
+                meta["transformed"] = True
             n, e = s.offset_n, s.offset_e
             if n or e:
                 new_lat, new_lon = apply_offset(lat, lon, n, e)
@@ -120,6 +143,9 @@ class AttackEngine:
                 attacked["offset_m_north"] = n
                 attacked["offset_m_east"] = e
                 meta["transformed"] = True
+            elif attacked.get("fix", 0) and not raw.get("fix", 0):
+                attacked["lat"] = lat
+                attacked["lon"] = lon
 
         elif s.mode == "REPLAY" and s.replay is not None:
             sample = s.replay.sample(now)
