@@ -23,7 +23,6 @@
   <div class="hero-grid">
     <div class="hero-copy">
       <h1>See the attack<br>before the receiver<br>does.</h1>
-      <p class="sub">Laptop 1 launches GNSS spoofing attacks. Laptop 2 reads real GPS, IMU and barometer data, runs six independent detection checks, and renders TRUSTED / SUSPECT / REJECTED on screen and on the device hardware. No fake telemetry, no online map tiles, no serverless hardware logic.</p>
       <div class="cta-row">
         <a class="btn primary" href="attacker.html">Open Attack Console</a>
         <a class="btn ghost" href="defender/">Open Detector Console</a>
@@ -31,7 +30,7 @@
       <div class="stats">
         <div><b>6</b><span>detection checks</span></div>
         <div><b>5</b><span>attack modes</span></div>
-        <div><b>2</b><span>laptops · live link</span></div>
+        <div><b>2</b><span>· live link</span></div>
         <div><b>0</b><span>online map dependencies</span></div>
       </div>
     </div>
@@ -44,13 +43,13 @@
 
 <section class="section" id="overview">
   <p class="secnum">01 / OVERVIEW</p>
-  <h2>Two laptops, one system.</h2>
+  <h2>Two, one system.</h2>
   <p class="lede">Attacks travel from the operator console to the defender over a realtime relay (or LAN fallback), are applied at the receiver-output level, and are detected from real sensor values.</p>
   <div class="overview-grid">
     <article class="card reveal">
-      <span class="tag">LAPTOP 1 · ATTACKER</span>
+      <span class="tag">1 · ATTACKER</span>
       <h3>Attack Console</h3>
-      <p>Operator utility. Publishes JUMP, DRAG, REPLAY, JAM and RESET commands with a SENT → RECEIVED → ARMED → APPLIED lifecycle. APPLIED only appears after Laptop 2 acknowledges.</p>
+      <p>Operator utility. Publishes JUMP, DRAG, REPLAY, JAM and RESET commands with a SENT → RECEIVED → ARMED → APPLIED lifecycle. APPLIED only appears after 2 acknowledges.</p>
       <ul><li>Supabase Realtime primary channel</li><li>Plain HTTP LAN fallback when venue internet fails</li><li>Hold-to-confirm RESET, no modals</li></ul>
     </article>
     <figure class="figure reveal">
@@ -58,7 +57,7 @@
       <figcaption>Fig. 02 · Comparison — every reading checked against the others</figcaption>
     </figure>
     <article class="card reveal">
-      <span class="tag">LAPTOP 2 · DEFENDER</span>
+      <span class="tag">2 · DEFENDER</span>
       <h3>Detector Hub & Console</h3>
       <p>Local Python <code>hub.py</code> owns the serial port, applies attack transforms before detection, runs six checks, fuses the verdict, and drives the dashboard plus ESP32 LCD / LED / buzzer.</p>
       <ul><li>One serial owner — no port-busy failures</li><li>WebSocket dashboard works with Wi-Fi off</li><li>Disconnect, reconnect and soak-tested</li></ul>
